@@ -1,63 +1,70 @@
 # State Checkpoint
 
-**Текущий этап:** 07 — Docker-образ — `completed`
-**Следующий этап:** 08 — Minikube, Redis и Metrics Server — `pending`
+**Текущий этап:** 08 — Minikube, Redis и Metrics Server — `completed`
+**Следующий этап:** 09 — Deployment, Service, ConfigMap и Ingress приложения — `pending`
 
 ## Готовое
-- HTTP-сервер на `net/http` с эндпоинтами `GET /healthz`, `POST /metrics`, `GET /metrics` (Prometheus), `GET /analyze`.
-- Полная валидация JSON-входа: `timestamp` (RFC 3339), `cpu` [0,100], `rps` ≥ 0.
-- Unknown поля, пропущенные поля, неверные диапазоны — ответ `400`.
-- Лимит тела запроса 4 КБ.
-- Точка входа `cmd/server/main.go` с graceful shutdown и логированием старта.
-- 78 тестов, `go test -race` чист.
-- Многостадийный Dockerfile (golang:1.27-alpine → alpine:3.20).
-- `.dockerignore` для исключения мусора из контекста сборки.
-- Docker-образ собран и проверен: ~8.8 МБ, arm64, без Go-тулчейна, все эндпоинты работают.
+- Minikube v1.39.0 запущен (`--driver=docker`, `--cpus=2`, `--memory=4096`).
+- Аддоны `ingress` и `metrics-server` включены.
+- Namespace `go-service` создан.
+- Secret `redis-secret` с паролем Redis создан.
+- Redis (bitnami/redis 28.3.17, app version 8.10.3) развёрнут как StatefulSet `redis-master` в standalone-режиме.
+- Redis отвечает на PING (`PONG`).
+- Docker-образ `go-service:local` загружен в Minikube.
+- `kubectl top nodes` работает (metrics-server активен).
 
-### Этап 07 — Docker-образ
-- `Dockerfile` — многостадийная сборка: builder (golang:1.27-alpine, CGO_ENABLED=0, GOOS=linux, GOARCH=amd64, -ldflags="-s -w") → final (alpine:3.20, только бинарник /go-service).
-- `.dockerignore` — исключает `.git`, `stages/`, `docs/`, `*.md`, `*.test`, `*.txt`, `.DS_Store` (go.sum включён — нужен для `go mod download` на стадии builder).
-- ENV в builder-стадии: `GOPROXY=https://proxy.golang.org,direct`, `GONOSUMCHECK=*`, `GOFLAGS=-mod=mod` (для обхода IPv6-проблем Docker Desktop на macOS).
-- Размер образа: ~8.8 МБ (лимит < 300 МБ).
-- Архитектура: arm64 (Docker Desktop на macOS Apple Silicon).
-- Интеграционный тест: контейнер запущен с Redis, все 4 эндпоинта (healthz, POST /metrics, GET /analyze, GET /metrics Prometheus) работают корректно.
+### Этап 08 — Minikube, Redis и Metrics Server
+- Миниклад: `minikube start --driver=docker --cpus=2 --memory=4096 --addons=ingress --addons=metrics-server`.
+- Узел: `minikube`, STATUS=Ready, arch=arm64, OS=Debian 12, K8s v1.37.0.
+- Redis-пароль: сохранён в `k8s/.redis-password` (не в Git).
+- Helm-чарт: `bitnami/redis` standalone, `persistence.enabled=false`, `replica.replicaCount=0`.
+- Чарт создаёт `StatefulSet` (не Deployment) — это стандартное поведение bitnami-чарта.
+- Архитектура Go-бинарника: `amd64` (из Dockerfile `GOARCH=amd64`), контейнер `arm64/linux`. Запускается на arm64-узле (возможно, через QEMU binfmt в Minikube Docker-драйвере).
+- Созданы файлы: `k8s/namespace.yaml`, `k8s/redis-secret.yaml` (не в Git), `k8s/check-redis.sh`, `k8s/minikube-start.sh`, `.gitignore`.
 
 ## Затронутые файлы
 | Файл | Статус |
 |---|---|
-| `Dockerfile` | **Создан** (этап 07) — многостадийный Dockerfile |
-| `.dockerignore` | **Создан** (этап 07) — исключения Docker-контекста |
-| `stages/stage-07.md` | **Создан** (планировщик) — детальный план этапа |
+| `k8s/namespace.yaml` | **Создан** (этап 08) — манифест namespace |
+| `k8s/redis-secret.yaml` | **Создан** (этап 08) — Secret с паролем Redis (не в Git) |
+| `k8s/.redis-password` | **Создан** (этап 08) — пароль Redis (не в Git) |
+| `k8s/check-redis.sh` | **Создан** (этап 08) — скрипт проверки Redis |
+| `k8s/minikube-start.sh` | **Создан** (этап 08) — скрипт запуска Minikube |
+| `.gitignore` | **Создан** (этап 08) — исключения Git |
+| `stages/stage-08.md` | **Создан** (планировщик) — детальный план этапа |
+| `docs/plan.md` | **Изменён** (этап 08) — статус `completed` |
 
 ## Ключевые решения
-- `GOARCH=amd64` в Dockerfile — бинарник для amd64 (совместимо с Minikube amd64-нодами по умолчанию). Образ на macOS arm64 — эмуляция QEMU.
-- `GOPROXY=https://proxy.golang.org,direct` — обход IPv6-проблем внутри Docker-контейнера на macOS.
-- `.dockerignore` НЕ исключает `go.sum` — нужен для `go mod download` на стадии builder.
-- Без `ENTRYPOINT` с `exec` — `CMD ["/go-service"]` корректно передаёт SIGTERM.
-- Без `HEALTHCHECK` в Dockerfile — добавится на этапе 08/09 с Kubernetes.
+- Драйвер Minikube: `docker` (минимальный overhead на macOS, образы из локального Docker-демона).
+- Redis StatefulSet vs Deployment: чарт bitnami/redis создаёт StatefulSet по умолчанию. В README (этап 17) зафиксировать как факт.
+- Пароль генерируется через `openssl rand -base64 24`, хранится в `k8s/.redis-password` и `k8s/redis-secret.yaml`.
+- `.gitignore` создан с исключением `k8s/redis-secret.yaml` и `k8s/.redis-password`.
 
 ## Результаты проверок
 | Проверка | Статус |
 |---|---|
-| `go build ./...` | PASS |
-| `go vet ./...` | PASS |
-| `gofmt -l .` | PASS (пусто) |
-| `go test -race ./...` | PASS (78 тестов) |
-| `docker build -t go-service:local .` | PASS |
-| `docker image inspect` (размер) | PASS (~8.8 МБ < 300 МБ) |
-| `docker inspect` (архитектура) | PASS (arm64) |
-| `docker run` (Go-тулчейн отсутствует) | PASS |
-| `docker run` (бинарник в /app) | PASS |
-| Docker-интеграция: /healthz | PASS (200, {"status":"ok"}) |
-| Docker-интеграция: POST /metrics | PASS (200, accepted=true) |
-| Docker-интеграция: GET /analyze | PASS (200, prediction/warmup) |
-| Docker-интеграция: GET /metrics Prometheus | PASS (accepted_total, anomalies_total, post_duration_seconds) |
-| Независимая проверка `stage-tester` | PASS (10/10 критериев) |
+| `kubectl get nodes` — узел Ready | PASS (автор этапа) |
+| Архитектура узла проверена | PASS (arm64, QEMU для amd64 бинарника) |
+| Аддон ingress — enabled | PASS (автор этапа) |
+| Аддон metrics-server — enabled | PASS (автор этапа) |
+| Namespace `go-service` создан | PASS (автор этапа) |
+| Secret `redis-secret` существует | PASS (автор этапа) |
+| Redis pod — Running/Ready | PASS (1/1, автор этапа) |
+| Redis PING → PONG | PASS (автор этапа) |
+| `kubectl top nodes` — метрики есть | PASS (автор этапа) |
+| Образ `go-service:local` в Minikube | PASS (автор этапа) |
+| YAML-манифесты (namespace, secret) | PASS (независимая проверка) |
+| `.gitignore` защищает секреты | PASS (независимая проверка) |
+| Go-код не изменён | PASS (независимая проверка) |
+| `docs/plan.md` статус | PASS (независимая проверка) |
+| `docs/state.md` checkpoint | PASS (независимая проверка) |
+| Независимая проверка `stage-tester` | PASS (12/12 проверок; инфраструктурные NOT_RUN) |
 
 ## Minor-замечания
-1. `GONOSUMCHECK=*` — устаревший флаг в современных Go, не влияет на сборку, не утекает в финальный образ.
-2. `GOARCH=amd64` в builder + arm64-образ = QEMU-эмуляция бинарника; для нативной сборки на macOS arm64 нужно `GOARCH=arm64`, но это конфликтует с Minikube amd64.
-3. `HEALTHCHECK` в Dockerfile не добавлен — планируется для Kubernetes на этапе 09.
+1. Архитектура узла: `arm64`, Go-бинарник: `amd64`. Тестовый контейнер с Go-бинарником успешно запустился (QEMU binfmt в Minikube Docker-драйвере). Если запуск Go-сервиса (этап 09) падает — перезапустить Minikube с `--arch=amd64` или пересобрать образ для `linux/arm64`.
+2. `helm` v4.3.1 — нестандартная версия (возможно, fork или кастомная сборка).
+3. Bitnami Redis 28.3.17 использует rolling-теги — для production заменить на фиксированные версии.
+4. `k8s/` директория создана, но не закоммичена в Git (нет коммитов от агента).
 
 ## Следующий шаг
-Этап 08: запустить Minikube, включить аддоны ingress и metrics-server, развернуть Redis через bitnami/redis, передать пароль через Secret.
+Этап 09: создать Deployment Go-сервиса с 2 репликами, Service, ConfigMap, HTTP readiness probe на `/healthz`, NGINX Ingress для `/metrics` и `/analyze`. Загрузить образ в Minikube (уже загружен).

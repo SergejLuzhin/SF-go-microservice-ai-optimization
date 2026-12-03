@@ -1,0 +1,10 @@
+# Secrets and sensitive files
+k8s/redis-secret.yaml
+k8s/.redis-password
+
+# OS files
+.DS_Store
+
+# Temporary files
+*.tmp
+*.temp
