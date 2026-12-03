@@ -11,6 +11,7 @@ import (
 
 	enginepkg "go-microservice-ai-optimization/internal/engine"
 	apphttp "go-microservice-ai-optimization/internal/http"
+	"go-microservice-ai-optimization/internal/metrics"
 	"go-microservice-ai-optimization/internal/redisclient"
 )
 
@@ -41,7 +42,9 @@ func main() {
 		cacheEnabled = false
 	}
 
-	srv := apphttp.NewServer(":"+port, eng, ws, cacheEnabled)
+	collector := metrics.NewPrometheusCollector()
+
+	srv := apphttp.NewServer(":"+port, eng, ws, cacheEnabled, collector)
 	srv.SetupRoutes()
 
 	server := &http.Server{
@@ -52,8 +55,9 @@ func main() {
 		IdleTimeout:  120 * time.Second,
 	}
 
+	log.Printf("Starting HTTP server on %s with Prometheus metrics", server.Addr)
+
 	go func() {
-		log.Printf("Starting HTTP server on %s", server.Addr)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("Server failed: %v", err)
 		}

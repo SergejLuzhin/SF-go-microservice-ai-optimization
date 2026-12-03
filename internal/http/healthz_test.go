@@ -38,7 +38,7 @@ func newHealthzServer(t *testing.T) *Server {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws, true)
+	srv := NewServer(":8080", eng, tws, true, &testMetricsCollector{})
 	srv.SetupRoutes()
 	return srv
 }

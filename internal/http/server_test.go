@@ -71,6 +71,16 @@ func (tws *testWindowStore) SetCache(key, value string, ttl time.Duration) error
 	return nil
 }
 
+type testMetricsCollector struct {
+	accepted int
+	anomaly  int
+	durObs   bool
+}
+
+func (m *testMetricsCollector) IncAccepted()                      { m.accepted++ }
+func (m *testMetricsCollector) IncAnomaly()                       { m.anomaly++ }
+func (m *testMetricsCollector) ObservePostDuration(time.Duration) { m.durObs = true }
+
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
 	tws := &testWindowStore{
@@ -79,7 +89,7 @@ func newTestServer(t *testing.T) *Server {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws, true)
+	srv := NewServer(":8080", eng, tws, true, &testMetricsCollector{})
 	srv.SetupRoutes()
 	return srv
 }
@@ -92,7 +102,7 @@ func newTestServerWithRedisErr(t *testing.T) *Server {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws, true)
+	srv := NewServer(":8080", eng, tws, true, &testMetricsCollector{})
 	srv.SetupRoutes()
 	return srv
 }
@@ -105,7 +115,7 @@ func newTestServerWithPingErr(t *testing.T) *Server {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws, true)
+	srv := NewServer(":8080", eng, tws, true, &testMetricsCollector{})
 	srv.SetupRoutes()
 	return srv
 }
@@ -118,7 +128,7 @@ func newTestServerWithEmptyRead(t *testing.T) *Server {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws, true)
+	srv := NewServer(":8080", eng, tws, true, &testMetricsCollector{})
 	srv.SetupRoutes()
 	return srv
 }
@@ -131,7 +141,7 @@ func newTestServerCacheDisabled(t *testing.T) *Server {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws, false)
+	srv := NewServer(":8080", eng, tws, false, &testMetricsCollector{})
 	srv.SetupRoutes()
 	return srv
 }
@@ -439,7 +449,7 @@ func TestHandleAnalyze_RedisUnavailable(t *testing.T) {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws, true)
+	srv := NewServer(":8080", eng, tws, true, &testMetricsCollector{})
 	srv.SetupRoutes()
 
 	req := httptest.NewRequest(http.MethodGet, "/analyze", nil)
@@ -552,7 +562,7 @@ func TestHandleAnalyze_ErrorNotCached(t *testing.T) {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws, true)
+	srv := NewServer(":8080", eng, tws, true, &testMetricsCollector{})
 	srv.SetupRoutes()
 
 	req := httptest.NewRequest(http.MethodGet, "/analyze", nil)
@@ -574,7 +584,7 @@ func TestHandleAnalyze_404NotCached(t *testing.T) {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws, true)
+	srv := NewServer(":8080", eng, tws, true, &testMetricsCollector{})
 	srv.SetupRoutes()
 
 	req := httptest.NewRequest(http.MethodGet, "/analyze", nil)
@@ -586,5 +596,153 @@ func TestHandleAnalyze_404NotCached(t *testing.T) {
 	}
 	if tws.setCacheCalled {
 		t.Fatal("expected SetCache NOT to be called on 404")
+	}
+}
+
+func TestHandleMetricsEndpoint(t *testing.T) {
+	srv := newTestServer(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	w := httptest.NewRecorder()
+
+	srv.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
+	}
+	ct := w.Header().Get("Content-Type")
+	if !strings.HasPrefix(ct, "text/plain") {
+		t.Fatalf("expected text/plain prometheus content type, got %s", ct)
+	}
+	if w.Body.Len() == 0 {
+		t.Fatal("expected non-empty body for metrics endpoint")
+	}
+}
+
+func TestMetricsAcceptedCounter(t *testing.T) {
+	tws := &testWindowStore{readData: nil}
+	collector := &testMetricsCollector{}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	defer eng.Shutdown()
+	srv := NewServer(":8080", eng, tws, true, collector)
+	srv.SetupRoutes()
+
+	for i := 0; i < 5; i++ {
+		body := `{"timestamp":"2026-01-15T10:30:00Z","cpu":50,"rps":100}`
+		req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, req)
+	}
+
+	if collector.accepted != 5 {
+		t.Fatalf("expected accepted=5, got %d", collector.accepted)
+	}
+}
+
+func TestMetricsAnomalyCounter(t *testing.T) {
+	tws := &testWindowStore{readData: nil}
+	collector := &testMetricsCollector{}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	defer eng.Shutdown()
+	srv := NewServer(":8080", eng, tws, true, collector)
+	srv.SetupRoutes()
+
+	for i := 0; i < 50; i++ {
+		body := `{"timestamp":"2026-01-15T10:30:00Z","cpu":50,"rps":100}`
+		req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, req)
+	}
+
+	body := `{"timestamp":"2026-01-15T10:30:01Z","cpu":50,"rps":350}`
+	req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
+	}
+	if collector.accepted != 51 {
+		t.Fatalf("expected accepted=51, got %d", collector.accepted)
+	}
+	if collector.anomaly != 1 {
+		t.Fatalf("expected anomaly=1, got %d", collector.anomaly)
+	}
+}
+
+func TestMetricsGETAnalyzeDoesNotIncreaseAnomaly(t *testing.T) {
+	tws := &testWindowStore{readData: nil}
+	collector := &testMetricsCollector{}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	defer eng.Shutdown()
+	srv := NewServer(":8080", eng, tws, true, collector)
+	srv.SetupRoutes()
+
+	for i := 0; i < 50; i++ {
+		body := `{"timestamp":"2026-01-15T10:30:00Z","cpu":50,"rps":100}`
+		req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, req)
+	}
+
+	body := `{"timestamp":"2026-01-15T10:30:01Z","cpu":50,"rps":350}`
+	req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+
+	anomalyAfterPost := collector.anomaly
+
+	for i := 0; i < 10; i++ {
+		req = httptest.NewRequest(http.MethodGet, "/analyze", nil)
+		w = httptest.NewRecorder()
+		srv.ServeHTTP(w, req)
+	}
+
+	if collector.anomaly != anomalyAfterPost {
+		t.Fatalf("expected anomaly to not change after GET /analyze, got %d (was %d)", collector.anomaly, anomalyAfterPost)
+	}
+}
+
+func TestMetricsInvalidPOSTDoesNotIncreaseAccepted(t *testing.T) {
+	tws := &testWindowStore{readData: nil}
+	collector := &testMetricsCollector{}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	defer eng.Shutdown()
+	srv := NewServer(":8080", eng, tws, true, collector)
+	srv.SetupRoutes()
+
+	body := `{"invalid":true}`
+	req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", w.Code)
+	}
+	if collector.accepted != 0 {
+		t.Fatalf("expected accepted=0 on invalid request, got %d", collector.accepted)
+	}
+}
+
+func TestMetricsHistogramObserved(t *testing.T) {
+	tws := &testWindowStore{readData: nil}
+	collector := &testMetricsCollector{}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	defer eng.Shutdown()
+	srv := NewServer(":8080", eng, tws, true, collector)
+	srv.SetupRoutes()
+
+	body := `{"timestamp":"2026-01-15T10:30:00Z","cpu":50,"rps":100}`
+	req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+
+	if !collector.durObs {
+		t.Fatal("expected ObservePostDuration to be called")
 	}
 }

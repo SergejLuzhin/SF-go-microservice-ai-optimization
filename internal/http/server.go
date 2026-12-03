@@ -2,27 +2,33 @@ package http
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 
 	"go-microservice-ai-optimization/internal/analysis"
 	"go-microservice-ai-optimization/internal/engine"
+	"go-microservice-ai-optimization/internal/metrics"
 	"go-microservice-ai-optimization/internal/redisclient"
+
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 type Server struct {
 	Addr         string
 	engine       *engine.Engine
 	windowStore  redisclient.WindowStore
+	collector    metrics.Collector
 	mux          *http.ServeMux
 	cacheEnabled bool
 }
 
-func NewServer(addr string, eng *engine.Engine, ws redisclient.WindowStore, cacheEnabled bool) *Server {
+func NewServer(addr string, eng *engine.Engine, ws redisclient.WindowStore, cacheEnabled bool, collector metrics.Collector) *Server {
 	return &Server{
 		Addr:         addr,
 		engine:       eng,
 		windowStore:  ws,
+		collector:    collector,
 		mux:          http.NewServeMux(),
 		cacheEnabled: cacheEnabled,
 	}
@@ -31,6 +37,7 @@ func NewServer(addr string, eng *engine.Engine, ws redisclient.WindowStore, cach
 func (s *Server) SetupRoutes() {
 	s.mux.HandleFunc("GET /healthz", s.HandleHealthz)
 	s.mux.HandleFunc("POST /metrics", s.HandlePostMetrics)
+	s.mux.Handle("GET /metrics", promhttp.Handler())
 	s.mux.HandleFunc("GET /analyze", s.HandleAnalyze)
 }
 
@@ -49,8 +56,11 @@ func (s *Server) HandleHealthz(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) HandlePostMetrics(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+
 	req, err := ParseMetricsRequest(r)
 	if err != nil {
+		log.Printf("invalid request: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte(`{"error":"` + err.Error() + `"}`))
@@ -67,6 +77,13 @@ func (s *Server) HandlePostMetrics(w http.ResponseWriter, r *http.Request) {
 	resp := make(chan engine.Result, 1)
 	s.engine.ProcessEvent(req.RPS, resp)
 	result := <-resp
+
+	s.collector.IncAccepted()
+	if result.IsAnomaly {
+		s.collector.IncAnomaly()
+	}
+
+	s.collector.ObservePostDuration(time.Since(start))
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
