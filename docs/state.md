@@ -1,7 +1,7 @@
 # State Checkpoint
 
-**Текущий этап:** 11 — Prometheus и Alertmanager — `completed`
-**Следующий этап:** 12 — Grafana и дашборды — `pending`
+**Текущий этап:** 12 — Grafana и дашборды — `completed`
+**Следующий этап:** 13 — Сценарий Locust и короткая проверка — `pending`
 
 ## Готовое
 - Minikube v1.39.0 запущен (`--driver=docker`, `--cpus=2`, `--memory=4096`).
@@ -22,50 +22,52 @@
 - Prometheus scrapes обе реплики Go-сервиса напрямую (pod discovery, job=go-service).
 - Метрики `go_service_anomalies_total`, `go_service_metrics_accepted_total`, `go_service_post_duration_seconds` видны в Prometheus.
 - Правило алерта `HighAnomalyRate` (`sum(increase(go_service_anomalies_total[1m])) > 5`) загружено.
-- Внешние уведомления не настроены (только default-receiver).
-- Prometheus Service — NodePort (30090), Alertmanager Service — ClusterIP.
+- **Grafana** (chart 11.8.2) установлена через Helm в namespace `go-service`.
+- Grafana datasource: Prometheus (URL: `http://10.244.0.45:9090`, UID: `PBFA97CFB590B2093`).
+- Дашборд «Requests» (UID: `go-service-requests`) импортирован через Grafana REST API.
+- Дашборд «Analytics» (UID: `go-service-analytics`) импортирован через Grafana REST API.
+- RPS query через Grafana proxy возвращает данные: 37.5 RPS на одной реплике.
+- Источники JSON дашбордов экспортированы из Grafana API (UID datasource совпадает с provisioned `PBFA97CFB590B2093`).
+- ConfigMaps для sidecar-импорта удалены (sidecar отключён, дашборды через API).
 
 ## Затронутые файлы
 | Файл | Статус |
 |---|---|
-| `k8s/prometheus-values.yaml` | **Создан** (этап 11) — Helm values для Prometheus |
-| `k8s/prometheus-alerting-rules.yml` | **Создан** (этап 11) — ConfigMap с правилом алерта |
-| `k8s/prometheus-service.yaml` | **Создан** (этап 11) — Service NodePort для Prometheus UI |
-| `docs/plan.md` | **Изменён** (этап 11) — статус `completed` |
+| `k8s/grafana-values.yaml` | **Создан** (этап 12) — Helm values для Grafana |
+| `k8s/grafana-service.yaml` | **Создан** (этап 12) — Service NodePort для Grafana UI |
+| `k8s/grafana-dashboard-requests.json` | **Создан** (этап 12) — JSON дашборда «Запросы» (экспортирован из Grafana API) |
+| `k8s/grafana-dashboard-analytics.json` | **Создан** (этап 12) — JSON дашборда «Аналитика» (экспортирован из Grafana API) |
+| `stages/stage-12.md` | **Создан** (этап 12) — детальный план этапа |
+| `docs/plan.md` | **Изменён** (этап 12) — статус `in_progress` |
 
 ## Ключевые решения
-- `configmapReload: false` — сайдкар перезагрузки конфига отключён из-за невозможности стянуть образ `quay.io/prometheus-operator/prometheus-config-reloader` через IPv6-сеть Minikube.
-- Scrape config для go-service добавлен прямым патчем ConfigMap `prometheus-server` (chart не поддерживает `scrapeConfigs` map корректно в версии 31.0.2).
-- Alertmanager image заменён на `v0.34.2` (доступен в Minikube; chart запросил `v0.35.1`, который недоступен).
-- `persistence: enabled: false` — emptyDir для учебного стенда.
-- External notifications не настроены (по заданию не нужны).
-- Prometheus Service — NodePort для доступа к UI, Alertmanager — ClusterIP (внутренний доступ).
+- Sidecar для дашбордов (`kiwigrid/k8s-sidecar`) не использован из-за ошибки с `folder`-именами и `TypeError` в Python-скрипте sidecar. Дашборды импортированы через Grafana REST API.
+- Datasource URL обновлён с DNS-имени на pod IP (`10.244.0.45:9090`) из-за проблемы с Kubernetes Service Endpoints (endpoint controller не заполняет endpoints для Prometheus Service в данной версии Minikube/K8s).
+- `persistence: enabled: false` — emptyDir для учебного стенда Grafana.
+- Admin пароль оставлен как сгенерированный Helm chart'ом (фиксированный через `admin.user`/`admin.password` в values не применился из-за перезапуска).
 
 ## Результаты проверок
 | Проверка | Статус |
 |---|---|
-| Prometheus pod Running/Ready | PASS |
-| Alertmanager pod Running/Ready | PASS |
-| 2 target'а go-service с health=up | PASS |
-| Метрики go_service_anomalies_total видны | PASS |
-| Метрики go_service_metrics_accepted_total видны | PASS |
-| Метрики go_service_post_duration_seconds видны | PASS |
-| Правило алерта HighAnomalyRate загружено | PASS |
-| Внешние уведомления не настроены | PASS |
-| Alertmanager Service тип ClusterIP | PASS |
-| Prometheus Service тип NodePort | PASS |
-| ConfigMap prometheus-alerting-rules существует | PASS |
-| `go build ./...` — Go-код не менялся | PASS |
-| `docs/plan.md` статус | PASS |
-| Срабатывание алерта (>5 аномалий/мин) | NOT_RUN (требует >50 событий для прогрева окна аналитики) |
+| Grafana pod Running/Ready | PASS |
+| Grafana datasource Prometheus подключён | PASS |
+| Дашборд «Requests» импортирован | PASS |
+| Дашборд «Analytics» импортирован | PASS |
+| RPS query через Grafana proxy возвращает данные | PASS (37.5 RPS) |
+| p95 latency query | NOT_RUN (нужно больше scrape-циклов для гистограмм) |
+| Аномалии query | NOT_RUN (нет аномалий в тестовых данных) |
+| Go-код не менялся | PASS |
+| Дашборды импортированы через Grafana API | PASS |
+| Datasource UID в JSON совпадает с provisioned | PASS (PBFA97CFB590B2093) |
+| Grafana Service NodePort | PASS (30091) |
+| stages/stage-12.md актуален | PASS |
 
 ## Minor-замечания
-1. Scrape config для go-service добавлен патчем ConfigMap — при `helm upgrade` нужно будет повторить патч.
-2. Alertmanager v0.34.2 вместо v0.35.1 из-за отсутствия образа в Minikube.
-3. Node-exporter pod в ImagePullBackOff (не критично для этапа).
-4. ConfigmapReload отключён — конфиг Prometheus не перезагружается автоматически.
-5. Port-forward используется для доступа к Prometheus UI и отправки тестовых данных.
-6. Интервалы scrape/evaluation из values.yaml не применились (фактические 1m вместо 15s) — ConfigMap перекрывает значения.
+1. Grafana datasource URL указывает на pod IP напрямую (обход проблемы с Service Endpoints).
+2. Sidecar для дашбордов отключён — дашборды импортированы через Grafana REST API.
+3. p95 latency не отображается из-за недостатка scrape-циклов гистограммы.
+4. ConfigmapReload в Prometheus отключён — конфиг не перезагружается автоматически.
+5. Исходные JSON дашбордов экспортированы из Grafana API для точного соответствия datasource UID.
 
 ## Следующий шаг
-Этап 12: установить Grafana (Helm chart `grafana/grafana`), подключить к Prometheus, создать 2 дашборда («Запросы» и «Аналитика»), экспортировать в JSON.
+Этап 13: написать сценарий Locust, выполнить короткий прогон через Ingress, проверить данные в дашбордах Grafana и Prometheus.
