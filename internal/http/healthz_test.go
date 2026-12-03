@@ -5,10 +5,15 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"go-microservice-ai-optimization/internal/engine"
 )
 
 func TestHandleHealthz_Get(t *testing.T) {
-	srv := NewServer(":8080")
+	eng := engine.NewEngine()
+	eng.Run()
+	defer eng.Shutdown()
+	srv := NewServer(":8080", eng)
 	srv.SetupRoutes()
 
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
@@ -28,7 +33,10 @@ func TestHandleHealthz_Get(t *testing.T) {
 }
 
 func TestHandleHealthz_Post(t *testing.T) {
-	srv := NewServer(":8080")
+	eng := engine.NewEngine()
+	eng.Run()
+	defer eng.Shutdown()
+	srv := NewServer(":8080", eng)
 	srv.SetupRoutes()
 
 	req := httptest.NewRequest(http.MethodPost, "/healthz", nil)
@@ -42,7 +50,10 @@ func TestHandleHealthz_Post(t *testing.T) {
 }
 
 func TestHandleHealthz_Delete(t *testing.T) {
-	srv := NewServer(":8080")
+	eng := engine.NewEngine()
+	eng.Run()
+	defer eng.Shutdown()
+	srv := NewServer(":8080", eng)
 	srv.SetupRoutes()
 
 	req := httptest.NewRequest(http.MethodDelete, "/healthz", nil)

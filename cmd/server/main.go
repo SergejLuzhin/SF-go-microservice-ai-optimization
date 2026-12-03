@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	enginepkg "go-microservice-ai-optimization/internal/engine"
 	apphttp "go-microservice-ai-optimization/internal/http"
 )
 
@@ -18,7 +19,11 @@ func main() {
 		port = "8080"
 	}
 
-	srv := apphttp.NewServer(":" + port)
+	eng := enginepkg.NewEngine()
+	eng.Run()
+	defer eng.Shutdown()
+
+	srv := apphttp.NewServer(":"+port, eng)
 	srv.SetupRoutes()
 
 	server := &http.Server{
