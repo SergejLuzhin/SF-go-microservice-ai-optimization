@@ -1,0 +1,22 @@
+server:
+  scrapeInterval: 15s
+  evaluationInterval: 15s
+  serverFiles:
+    alerting_rules.yml:
+      groups:
+        - name: go-service-anomalies
+          rules:
+            - alert: HighAnomalyRate
+              expr: sum(increase(go_service_anomalies_total[1m])) > 5
+              for: 0m
+              labels:
+                severity: warning
+              annotations:
+                summary: "Высокая частота аномалий"
+                description: "Обнаружено более 5 аномалий за последние 1 минуту. Текущее значение: {{ $value }}"
+
+alertmanager:
+  enabled: true
+
+persistence:
+  enabled: false
