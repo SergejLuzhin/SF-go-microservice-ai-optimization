@@ -1,0 +1,8 @@
+.git
+.gitignore
+stages/
+docs/
+*.md
+*.test
+*.txt
+.DS_Store
