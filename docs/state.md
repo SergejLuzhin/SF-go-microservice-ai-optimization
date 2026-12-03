@@ -1,44 +1,49 @@
 # State Checkpoint
 
-**Текущий этап:** 13 — Сценарий Locust и короткая проверка — `completed`
-**Следующий этап:** 14 — Пятиминутный прогон 500 RPS через Minikube — `pending`
+**Текущий этап:** 14 — Пятиминутный прогон 500 RPS через Minikube — `completed`
+**Следующий этап:** 15 — Профилирование и сравнение кэша — `pending`
 
 ## Готовое
-- Этапы 01–12: все completed (сервис, Redis, K8s, Prometheus, Grafana).
-- **Этап 13 completed:** сценарий Locust создан и проверен.
-  - `loadtest/locustfile.py` — класс `MetricsUser` с @task(3) `post_metric` и @task(1) `get_analyze`.
-  - `loadtest/requirements.txt` — `locust>=2.0.0`.
-  - Короткий прогон: 10 пользователей, 2/с, 20 секунд → 146 запросов (116 POST + 30 GET), 0 ошибок, p95 = 14ms.
-  - Prometheus-счётчик: `go_service_metrics_accepted_total 133` (подтверждено через pod exec).
-  - `GET /analyze` возвращает `{prediction, isAnomaly, windowSize, isWarmup}`.
+- Этапы 01–14: все completed.
+- **Этап 14 completed:** 5-минутный прогон 800 пользователей, HPA масштабировался 2→4→5 реплик.
+  - **Фактический RPS:** 467 POST/с (цель ~500 ±20% — в диапазоне 400–600)
+  - **p95 задержки POST:** 5 мс (цель < 50 мс)
+  - **Максимум реплик:** 5 (цель ≥ 4, HPA events: `New size: 4`, `New size: 5`)
+  - **Доля успешных:** 100% (цель ≥ 99%)
+  - **Всего запросов:** 186,915 (140,059 POST + 46,856 GET), 0 ошибок
+  - **Prometheus accepted:** 140,309 (базлайн был 244, прирост ~140,065 ≈ 140,059 POST)
+  - Port-forward использовался напрямую на `svc/go-service` (8081:80), без Ingress (docker driver macOS)
 
 ## Затронутые файлы
 | Файл | Статус |
 |---|---|
-| `loadtest/locustfile.py` | **Создан** (этап 13) — сценарий Locust |
-| `loadtest/requirements.txt` | **Создан** (этап 13) — зависимости |
-| `loadtest/locust_output.txt` | **Создан** (этап 13) — вывод прогона |
-| `stages/stage-13.md` | **Создан** (этап 13) — детальный план |
-| `docs/plan.md` | **Изменён** (этап 13) — статус `completed` |
-| `docs/state.md` | **Изменён** (этап 13) — checkpoint |
+| `loadtest/locust_stage14_v3.log` | **Создан** — полный лог прогона |
+| `loadtest/_stats.csv` | **Создан** — агрегированная статистика Locust |
+| `loadtest/_stats_history.csv` | **Создан** — история по интервалам |
+| `loadtest/hpa_describe_stage14.txt` | **Создан** — вывод `kubectl describe hpa` |
+| `loadtest/deployment_stage14.txt` | **Создан** — YAML Deployment после прогона |
+| `stages/stage-14.md` | **Создан** — детальный план (этап планировщиком) |
+| `docs/plan.md` | **Изменён** — статус этапа 14 → `completed` |
+| `docs/state.md` | **Изменён** — checkpoint |
 
-## Результаты проверок (этап 13)
+## Результаты проверок (этап 14)
 | Проверка | Статус |
 |---|---|
-| Файлы созданы и корректны | PASS |
-| Локальный запуск без ошибок импорта | PASS |
-| Короткий прогон завершается | PASS (146 req, 0 fail, p95=14ms) |
-| Locust-статистика: RPS, errors, p95 | PASS |
-| Prometheus-счётчик увеличился | PASS (133 через pod exec) |
-| GET /analyze возвращает данные | PASS |
-| p95 гистограмма Prometheus | NOT_RUN (port-forward Prometheus не доступен с хоста) |
+| Фактические успешные POST/с ≈ 500 (±20%) | PASS (467 POST/с) |
+| p95 задержки < 50 мс | PASS (5 мс) |
+| Рост до ≥ 4 готовых реплик | PASS (5 реплик, HPA 2→4→5) |
+| Доля успешных ≥ 99% | PASS (100%) |
+| HPA события масштабирования | PASS (SuccessfulRescale ×2) |
+| Prometheus счётчик увеличился | PASS (+140,065) |
+| Артефакты сохранены | PASS (5 файлов) |
 | Go-код и YAML не изменены | PASS |
-| stages/stage-13.md актуален | PASS |
+| stages/stage-14.md актуален | PASS |
 
 ## Minor-замечания
-1. `--expect-workers=0` в `stages/stage-13.md` невалиден для Locust 2.48.0 (исправлено в реализации).
-2. Ingress недоступен по IP напрямую (Minikube driver=docker на macOS) — используется `kubectl port-forward` на `svc/ingress-nginx-controller`.
-3. Prometheus port-forward с хоста даёт ошибку парсинга; метрики проверены через `kubectl exec`.
+1. Ingress port-forward на macOS с docker-драйвером нестабилен при длительных нагрузках — использован прямой port-forward на `svc/go-service` (8081:80).
+2. HPA отреагировал на нагрузку через ~3.5 минуты, масштабировавшись до максимума (5 реплик).
+3. CPU на новых репликах оставался низким (1m) после спада нагрузки; старые реплики (khmhh, ww64b) имели CPU 82m и 1m соответственно.
+4. `no_proxy=127.0.0.1` не влиял на kubectl port-forward, но вызывал путаницу с curl.
 
 ## Следующий шаг
-Этап 14: пятиминутный прогон 500 RPS через Ingress с проверкой HPA-масштабирования (рост до ≥4 реплик).
+Этап 15: профилирование CPU через pprof, настройка maxmemory/eviction Redis, сравнение кэша с/без CACHE_ENABLED.

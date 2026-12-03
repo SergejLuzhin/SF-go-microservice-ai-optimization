@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: "1"
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"name":"go-service","namespace":"go-service"},"spec":{"replicas":2,"selector":{"matchLabels":{"app":"go-service"}},"template":{"metadata":{"labels":{"app":"go-service"}},"spec":{"containers":[{"env":[{"name":"REDIS_ADDR","valueFrom":{"configMapKeyRef":{"key":"REDIS_ADDR","name":"go-service-config"}}},{"name":"REDIS_PASSWORD","valueFrom":{"secretKeyRef":{"key":"redis-password","name":"redis-secret"}}},{"name":"PORT","valueFrom":{"configMapKeyRef":{"key":"PORT","name":"go-service-config"}}},{"name":"CACHE_ENABLED","valueFrom":{"configMapKeyRef":{"key":"CACHE_ENABLED","name":"go-service-config"}}}],"image":"go-service:local","imagePullPolicy":"Never","name":"go-service","ports":[{"containerPort":8080}],"readinessProbe":{"failureThreshold":3,"httpGet":{"path":"/healthz","port":8080},"initialDelaySeconds":5,"periodSeconds":5},"resources":{"requests":{"cpu":"50m"}}}]}}}}
+  creationTimestamp: "2026-12-03T14:36:50Z"
+  generation: 3
+  name: go-service
+  namespace: go-service
+  resourceVersion: "285305"
+  uid: 1737c927-b7d7-46e2-9e38-b710aec6a2ed
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 5
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: go-service
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: go-service
+    spec:
+      containers:
+      - env:
+        - name: REDIS_ADDR
+          valueFrom:
+            configMapKeyRef:
+              key: REDIS_ADDR
+              name: go-service-config
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: redis-password
+              name: redis-secret
+        - name: PORT
+          valueFrom:
+            configMapKeyRef:
+              key: PORT
+              name: go-service-config
+        - name: CACHE_ENABLED
+          valueFrom:
+            configMapKeyRef:
+              key: CACHE_ENABLED
+              name: go-service-config
+        image: go-service:local
+        imagePullPolicy: Never
+        name: go-service
+        ports:
+        - containerPort: 8080
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /healthz
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          successThreshold: 1
+          timeoutSeconds: 1
+        resources:
+          requests:
+            cpu: 50m
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+status:
+  availableReplicas: 5
+  conditions:
+  - lastTransitionTime: "2026-12-03T14:36:50Z"
+    lastUpdateTime: "2026-12-03T14:36:57Z"
+    message: ReplicaSet "go-service-bc8cc7d6" has successfully progressed.
+    reason: NewReplicaSetAvailable
+    status: "True"
+    type: Progressing
+  - lastTransitionTime: "2026-12-03T18:27:13Z"
+    lastUpdateTime: "2026-12-03T18:27:13Z"
+    message: Deployment has minimum availability.
+    reason: MinimumReplicasAvailable
+    status: "True"
+    type: Available
+  observedGeneration: 3
+  readyReplicas: 5
+  replicas: 5
+  terminatingReplicas: 0
+  updatedReplicas: 5
