@@ -6,15 +6,21 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"go-microservice-ai-optimization/internal/engine"
 )
 
 type testWindowStore struct {
-	current   float64
-	history   []float64
-	readData  []float64
-	returnErr error
+	current        float64
+	history        []float64
+	readData       []float64
+	returnErr      error
+	cachedValue    string
+	setCacheCalled bool
+	setCacheKey    string
+	setCacheValue  string
+	setCacheTTL    time.Duration
 }
 
 func (tws *testWindowStore) UpdateAndRead(rps float64) (float64, []float64, error) {
@@ -50,6 +56,21 @@ func (tws *testWindowStore) Ping() error {
 	return tws.returnErr
 }
 
+func (tws *testWindowStore) GetCache(key string) (string, error) {
+	if tws.cachedValue != "" {
+		return tws.cachedValue, nil
+	}
+	return "", nil
+}
+
+func (tws *testWindowStore) SetCache(key, value string, ttl time.Duration) error {
+	tws.setCacheCalled = true
+	tws.setCacheKey = key
+	tws.setCacheValue = value
+	tws.setCacheTTL = ttl
+	return nil
+}
+
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
 	tws := &testWindowStore{
@@ -58,7 +79,7 @@ func newTestServer(t *testing.T) *Server {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws)
+	srv := NewServer(":8080", eng, tws, true)
 	srv.SetupRoutes()
 	return srv
 }
@@ -71,7 +92,7 @@ func newTestServerWithRedisErr(t *testing.T) *Server {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws)
+	srv := NewServer(":8080", eng, tws, true)
 	srv.SetupRoutes()
 	return srv
 }
@@ -84,7 +105,7 @@ func newTestServerWithPingErr(t *testing.T) *Server {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws)
+	srv := NewServer(":8080", eng, tws, true)
 	srv.SetupRoutes()
 	return srv
 }
@@ -97,7 +118,20 @@ func newTestServerWithEmptyRead(t *testing.T) *Server {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws)
+	srv := NewServer(":8080", eng, tws, true)
+	srv.SetupRoutes()
+	return srv
+}
+
+func newTestServerCacheDisabled(t *testing.T) *Server {
+	t.Helper()
+	tws := &testWindowStore{
+		readData: nil,
+	}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	t.Cleanup(func() { eng.Shutdown() })
+	srv := NewServer(":8080", eng, tws, false)
 	srv.SetupRoutes()
 	return srv
 }
@@ -405,7 +439,7 @@ func TestHandleAnalyze_RedisUnavailable(t *testing.T) {
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws)
+	srv := NewServer(":8080", eng, tws, true)
 	srv.SetupRoutes()
 
 	req := httptest.NewRequest(http.MethodGet, "/analyze", nil)
@@ -415,5 +449,142 @@ func TestHandleAnalyze_RedisUnavailable(t *testing.T) {
 
 	if w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503, got %d", w.Code)
+	}
+}
+
+func TestHandleAnalyze_CacheMiss(t *testing.T) {
+	srv := newTestServer(t)
+
+	for i := 0; i < 51; i++ {
+		body := `{"timestamp":"2026-01-15T10:30:00Z","cpu":50,"rps":100}`
+		req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, req)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/analyze", nil)
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
+	}
+	bodyStr := w.Body.String()
+	for _, field := range []string{"prediction", "isAnomaly", "windowSize", "isWarmup"} {
+		if !strings.Contains(bodyStr, `"`+field+`"`) {
+			t.Fatalf("missing field %s in body: %s", field, bodyStr)
+		}
+	}
+}
+
+func TestHandleAnalyze_CacheHit(t *testing.T) {
+	srv := newTestServer(t)
+
+	for i := 0; i < 51; i++ {
+		body := `{"timestamp":"2026-01-15T10:30:00Z","cpu":50,"rps":100}`
+		req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, req)
+	}
+
+	req1 := httptest.NewRequest(http.MethodGet, "/analyze", nil)
+	w1 := httptest.NewRecorder()
+	srv.ServeHTTP(w1, req1)
+
+	if w1.Code != http.StatusOK {
+		t.Fatalf("expected 200 on first GET, got %d", w1.Code)
+	}
+
+	tws := srv.windowStore.(*testWindowStore)
+	if !tws.setCacheCalled {
+		t.Fatal("expected SetCache to be called on first GET")
+	}
+	if tws.setCacheKey != "analyze:result" {
+		t.Fatalf("expected cache key 'analyze:result', got %s", tws.setCacheKey)
+	}
+
+	req2 := httptest.NewRequest(http.MethodGet, "/analyze", nil)
+	w2 := httptest.NewRecorder()
+	srv.ServeHTTP(w2, req2)
+
+	if w2.Code != http.StatusOK {
+		t.Fatalf("expected 200 on second GET, got %d", w2.Code)
+	}
+	if w1.Body.String() != w2.Body.String() {
+		t.Fatalf("expected identical body on cache hit, got %s vs %s", w1.Body.String(), w2.Body.String())
+	}
+}
+
+func TestHandleAnalyze_CacheDisabled(t *testing.T) {
+	srv := newTestServerCacheDisabled(t)
+
+	for i := 0; i < 51; i++ {
+		body := `{"timestamp":"2026-01-15T10:30:00Z","cpu":50,"rps":100}`
+		req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, req)
+	}
+
+	req1 := httptest.NewRequest(http.MethodGet, "/analyze", nil)
+	w1 := httptest.NewRecorder()
+	srv.ServeHTTP(w1, req1)
+
+	if w1.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w1.Code)
+	}
+
+	req2 := httptest.NewRequest(http.MethodGet, "/analyze", nil)
+	w2 := httptest.NewRecorder()
+	srv.ServeHTTP(w2, req2)
+
+	if w2.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w2.Code)
+	}
+	if w1.Body.String() != w2.Body.String() {
+		t.Fatalf("expected identical body when cache disabled, got %s vs %s", w1.Body.String(), w2.Body.String())
+	}
+}
+
+func TestHandleAnalyze_ErrorNotCached(t *testing.T) {
+	tws := &testWindowStore{
+		returnErr: errors.New("redis unavailable"),
+	}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	t.Cleanup(func() { eng.Shutdown() })
+	srv := NewServer(":8080", eng, tws, true)
+	srv.SetupRoutes()
+
+	req := httptest.NewRequest(http.MethodGet, "/analyze", nil)
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d", w.Code)
+	}
+	if tws.setCacheCalled {
+		t.Fatal("expected SetCache NOT to be called on 503 error")
+	}
+}
+
+func TestHandleAnalyze_404NotCached(t *testing.T) {
+	tws := &testWindowStore{
+		readData: nil,
+	}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	t.Cleanup(func() { eng.Shutdown() })
+	srv := NewServer(":8080", eng, tws, true)
+	srv.SetupRoutes()
+
+	req := httptest.NewRequest(http.MethodGet, "/analyze", nil)
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d", w.Code)
+	}
+	if tws.setCacheCalled {
+		t.Fatal("expected SetCache NOT to be called on 404")
 	}
 }

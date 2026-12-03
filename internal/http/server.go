@@ -3,6 +3,7 @@ package http
 import (
 	"fmt"
 	"net/http"
+	"time"
 
 	"go-microservice-ai-optimization/internal/analysis"
 	"go-microservice-ai-optimization/internal/engine"
@@ -10,18 +11,20 @@ import (
 )
 
 type Server struct {
-	Addr        string
-	engine      *engine.Engine
-	windowStore redisclient.WindowStore
-	mux         *http.ServeMux
+	Addr         string
+	engine       *engine.Engine
+	windowStore  redisclient.WindowStore
+	mux          *http.ServeMux
+	cacheEnabled bool
 }
 
-func NewServer(addr string, eng *engine.Engine, ws redisclient.WindowStore) *Server {
+func NewServer(addr string, eng *engine.Engine, ws redisclient.WindowStore, cacheEnabled bool) *Server {
 	return &Server{
-		Addr:        addr,
-		engine:      eng,
-		windowStore: ws,
-		mux:         http.NewServeMux(),
+		Addr:         addr,
+		engine:       eng,
+		windowStore:  ws,
+		mux:          http.NewServeMux(),
+		cacheEnabled: cacheEnabled,
 	}
 }
 
@@ -76,6 +79,16 @@ func (s *Server) HandleAnalyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if s.cacheEnabled {
+		cached, err := s.windowStore.GetCache("analyze:result")
+		if err == nil && cached != "" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(cached))
+			return
+		}
+	}
+
 	ws, err := s.windowStore.ReadWindow()
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
@@ -98,10 +111,16 @@ func (s *Server) HandleAnalyze(w http.ResponseWriter, r *http.Request) {
 	windowSize := len(history)
 	isWarmup := windowSize < 50
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(fmt.Sprintf(
+	jsonBody := fmt.Sprintf(
 		`{"prediction":%f,"isAnomaly":%t,"windowSize":%d,"isWarmup":%t}`,
 		pred, anom, windowSize, isWarmup,
-	)))
+	)
+
+	if s.cacheEnabled {
+		_ = s.windowStore.SetCache("analyze:result", jsonBody, 1*time.Second)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(jsonBody))
 }

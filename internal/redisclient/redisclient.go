@@ -12,6 +12,8 @@ import (
 type WindowStore interface {
 	UpdateAndRead(rps float64) (current float64, history []float64, err error)
 	ReadWindow() ([]float64, error)
+	GetCache(key string) (string, error)
+	SetCache(key, value string, ttl time.Duration) error
 	Close() error
 	Ping() error
 }
@@ -114,4 +116,25 @@ func (rc *RedisClient) ReadWindow() ([]float64, error) {
 
 func (rc *RedisClient) Close() error {
 	return rc.client.Close()
+}
+
+func (rc *RedisClient) GetCache(key string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), rc.timeout)
+	defer cancel()
+
+	val, err := rc.client.Get(ctx, key).Result()
+	if err == redis.Nil {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return val, nil
+}
+
+func (rc *RedisClient) SetCache(key, value string, ttl time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), rc.timeout)
+	defer cancel()
+
+	return rc.client.Set(ctx, key, value, ttl).Err()
 }

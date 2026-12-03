@@ -36,7 +36,12 @@ func main() {
 	eng.Run()
 	defer eng.Shutdown()
 
-	srv := apphttp.NewServer(":"+port, eng, ws)
+	cacheEnabled := true
+	if os.Getenv("CACHE_ENABLED") == "false" {
+		cacheEnabled = false
+	}
+
+	srv := apphttp.NewServer(":"+port, eng, ws, cacheEnabled)
 	srv.SetupRoutes()
 
 	server := &http.Server{

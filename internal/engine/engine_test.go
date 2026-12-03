@@ -4,6 +4,7 @@ import (
 	"math"
 	"sync"
 	"testing"
+	"time"
 )
 
 type testWindowStore struct {
@@ -28,6 +29,14 @@ func (tws *testWindowStore) Close() error {
 }
 
 func (tws *testWindowStore) Ping() error {
+	return nil
+}
+
+func (tws *testWindowStore) GetCache(key string) (string, error) {
+	return "", nil
+}
+
+func (tws *testWindowStore) SetCache(key, value string, ttl time.Duration) error {
 	return nil
 }
 

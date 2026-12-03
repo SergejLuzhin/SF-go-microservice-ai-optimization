@@ -3,6 +3,7 @@ package redisclient
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 type mockWindowStore struct {
@@ -30,6 +31,14 @@ func (m *mockWindowStore) Close() error {
 }
 
 func (m *mockWindowStore) Ping() error {
+	return nil
+}
+
+func (m *mockWindowStore) GetCache(key string) (string, error) {
+	return "", nil
+}
+
+func (m *mockWindowStore) SetCache(key, value string, ttl time.Duration) error {
 	return nil
 }
 

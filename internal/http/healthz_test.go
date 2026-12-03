@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"go-microservice-ai-optimization/internal/engine"
 )
@@ -23,13 +24,21 @@ func (noopWindowStore) Close() error { return nil }
 
 func (noopWindowStore) Ping() error { return nil }
 
+func (noopWindowStore) GetCache(key string) (string, error) {
+	return "", nil
+}
+
+func (noopWindowStore) SetCache(key, value string, ttl time.Duration) error {
+	return nil
+}
+
 func newHealthzServer(t *testing.T) *Server {
 	t.Helper()
 	tws := noopWindowStore{}
 	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng, tws)
+	srv := NewServer(":8080", eng, tws, true)
 	srv.SetupRoutes()
 	return srv
 }
