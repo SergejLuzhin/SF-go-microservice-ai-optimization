@@ -11,6 +11,7 @@ import (
 
 	enginepkg "go-microservice-ai-optimization/internal/engine"
 	apphttp "go-microservice-ai-optimization/internal/http"
+	"go-microservice-ai-optimization/internal/redisclient"
 )
 
 func main() {
@@ -19,11 +20,23 @@ func main() {
 		port = "8080"
 	}
 
-	eng := enginepkg.NewEngine()
+	redisAddr := os.Getenv("REDIS_ADDR")
+	if redisAddr == "" {
+		redisAddr = "localhost:6379"
+	}
+	redisPassword := os.Getenv("REDIS_PASSWORD")
+
+	ws, err := redisclient.NewRedisClient(redisAddr, redisPassword, "metrics")
+	if err != nil {
+		log.Fatalf("Redis connection failed: %v", err)
+	}
+	defer ws.Close()
+
+	eng := enginepkg.NewEngine(ws)
 	eng.Run()
 	defer eng.Shutdown()
 
-	srv := apphttp.NewServer(":"+port, eng)
+	srv := apphttp.NewServer(":"+port, eng, ws)
 	srv.SetupRoutes()
 
 	server := &http.Server{

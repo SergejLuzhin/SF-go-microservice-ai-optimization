@@ -1,6 +1,7 @@
 package http
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,12 +10,94 @@ import (
 	"go-microservice-ai-optimization/internal/engine"
 )
 
+type testWindowStore struct {
+	current   float64
+	history   []float64
+	readData  []float64
+	returnErr error
+}
+
+func (tws *testWindowStore) UpdateAndRead(rps float64) (float64, []float64, error) {
+	tws.current = rps
+	tws.history = append(tws.history, rps)
+	if len(tws.history) > 50 {
+		tws.history = tws.history[len(tws.history)-50:]
+	}
+	return rps, tws.history, tws.returnErr
+}
+
+func (tws *testWindowStore) ReadWindow() ([]float64, error) {
+	if tws.returnErr != nil {
+		return nil, tws.returnErr
+	}
+	if tws.readData != nil {
+		return tws.readData, nil
+	}
+	if tws.current == 0 && len(tws.history) == 0 {
+		return nil, nil
+	}
+	result := make([]float64, 0, len(tws.history)+1)
+	result = append(result, tws.current)
+	result = append(result, tws.history...)
+	return result, nil
+}
+
+func (tws *testWindowStore) Close() error {
+	return nil
+}
+
+func (tws *testWindowStore) Ping() error {
+	return tws.returnErr
+}
+
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
-	eng := engine.NewEngine()
+	tws := &testWindowStore{
+		readData: nil,
+	}
+	eng := engine.NewEngine(tws)
 	eng.Run()
 	t.Cleanup(func() { eng.Shutdown() })
-	srv := NewServer(":8080", eng)
+	srv := NewServer(":8080", eng, tws)
+	srv.SetupRoutes()
+	return srv
+}
+
+func newTestServerWithRedisErr(t *testing.T) *Server {
+	t.Helper()
+	tws := &testWindowStore{
+		returnErr: errors.New("redis unavailable"),
+	}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	t.Cleanup(func() { eng.Shutdown() })
+	srv := NewServer(":8080", eng, tws)
+	srv.SetupRoutes()
+	return srv
+}
+
+func newTestServerWithPingErr(t *testing.T) *Server {
+	t.Helper()
+	tws := &testWindowStore{
+		returnErr: errors.New("redis unavailable"),
+	}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	t.Cleanup(func() { eng.Shutdown() })
+	srv := NewServer(":8080", eng, tws)
+	srv.SetupRoutes()
+	return srv
+}
+
+func newTestServerWithEmptyRead(t *testing.T) *Server {
+	t.Helper()
+	tws := &testWindowStore{
+		readData: nil,
+	}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	t.Cleanup(func() { eng.Shutdown() })
+	srv := NewServer(":8080", eng, tws)
 	srv.SetupRoutes()
 	return srv
 }
@@ -155,7 +238,7 @@ func TestHandlePostMetrics_ReturnsAnomalyFlag(t *testing.T) {
 }
 
 func TestHandleAnalyze_Empty(t *testing.T) {
-	srv := newTestServer(t)
+	srv := newTestServerWithEmptyRead(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/analyze", nil)
 	w := httptest.NewRecorder()
@@ -240,17 +323,16 @@ func TestHandleAnalyze_PostWarmup(t *testing.T) {
 func TestHandleAnalyze_AfterAnomaly(t *testing.T) {
 	srv := newTestServer(t)
 
-	var w *httptest.ResponseRecorder
 	for i := 0; i < 50; i++ {
 		body := `{"timestamp":"2026-01-15T10:30:00Z","cpu":50,"rps":100}`
 		req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
-		w = httptest.NewRecorder()
+		w := httptest.NewRecorder()
 		srv.ServeHTTP(w, req)
 	}
 
 	body := `{"timestamp":"2026-01-15T10:30:01Z","cpu":50,"rps":350}`
 	req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
-	w = httptest.NewRecorder()
+	w := httptest.NewRecorder()
 	srv.ServeHTTP(w, req)
 
 	req = httptest.NewRequest(http.MethodGet, "/analyze", nil)
@@ -295,5 +377,43 @@ func TestHealthz(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), `"status":"ok"`) {
 		t.Fatalf("unexpected body: %s", w.Body.String())
+	}
+}
+
+func TestHandlePostMetrics_RedisUnavailable(t *testing.T) {
+	srv := newTestServerWithPingErr(t)
+
+	body := `{"timestamp":"2026-01-15T10:30:00Z","cpu":50,"rps":100}`
+	req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+
+	srv.ServeHTTP(w, req)
+
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), `"error"`) {
+		t.Fatalf("unexpected body: %s", w.Body.String())
+	}
+}
+
+func TestHandleAnalyze_RedisUnavailable(t *testing.T) {
+	tws := &testWindowStore{
+		returnErr: errors.New("redis unavailable"),
+	}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	t.Cleanup(func() { eng.Shutdown() })
+	srv := NewServer(":8080", eng, tws)
+	srv.SetupRoutes()
+
+	req := httptest.NewRequest(http.MethodGet, "/analyze", nil)
+	w := httptest.NewRecorder()
+
+	srv.ServeHTTP(w, req)
+
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d", w.Code)
 	}
 }

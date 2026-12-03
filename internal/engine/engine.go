@@ -2,6 +2,7 @@ package engine
 
 import (
 	"go-microservice-ai-optimization/internal/analysis"
+	"go-microservice-ai-optimization/internal/redisclient"
 	"sync"
 )
 
@@ -15,7 +16,7 @@ type Result struct {
 type Engine struct {
 	mu            sync.Mutex
 	eventsCh      chan event
-	window        []float64
+	windowStore   redisclient.WindowStore
 	currentResult Result
 	hasData       bool
 	wg            sync.WaitGroup
@@ -26,10 +27,10 @@ type event struct {
 	resp chan<- Result
 }
 
-func NewEngine() *Engine {
+func NewEngine(ws redisclient.WindowStore) *Engine {
 	return &Engine{
 		eventsCh:      make(chan event, 1),
-		window:        make([]float64, 0, 50),
+		windowStore:   ws,
 		currentResult: Result{},
 		hasData:       false,
 	}
@@ -40,18 +41,29 @@ func (e *Engine) Run() {
 	go func() {
 		defer e.wg.Done()
 		for ev := range e.eventsCh {
-			e.window = append(e.window, ev.rps)
-			if len(e.window) > 50 {
-				e.window = e.window[len(e.window)-50:]
+			current, history, err := e.windowStore.UpdateAndRead(ev.rps)
+			if err != nil {
+				result := Result{
+					Prediction: 0,
+					IsAnomaly:  false,
+					WindowSize: 0,
+					IsWarmup:   true,
+				}
+				e.mu.Lock()
+				e.currentResult = result
+				e.hasData = false
+				e.mu.Unlock()
+				ev.resp <- result
+				continue
 			}
 
-			pred, anom := analysis.Analyze(e.window, ev.rps)
+			pred, anom := analysis.Analyze(history, current)
 
 			result := Result{
 				Prediction: pred,
 				IsAnomaly:  anom,
-				WindowSize: len(e.window),
-				IsWarmup:   len(e.window) < 50,
+				WindowSize: len(history),
+				IsWarmup:   len(history) < 50,
 			}
 
 			e.mu.Lock()

@@ -4,20 +4,24 @@ import (
 	"fmt"
 	"net/http"
 
+	"go-microservice-ai-optimization/internal/analysis"
 	"go-microservice-ai-optimization/internal/engine"
+	"go-microservice-ai-optimization/internal/redisclient"
 )
 
 type Server struct {
-	Addr   string
-	engine *engine.Engine
-	mux    *http.ServeMux
+	Addr        string
+	engine      *engine.Engine
+	windowStore redisclient.WindowStore
+	mux         *http.ServeMux
 }
 
-func NewServer(addr string, eng *engine.Engine) *Server {
+func NewServer(addr string, eng *engine.Engine, ws redisclient.WindowStore) *Server {
 	return &Server{
-		Addr:   addr,
-		engine: eng,
-		mux:    http.NewServeMux(),
+		Addr:        addr,
+		engine:      eng,
+		windowStore: ws,
+		mux:         http.NewServeMux(),
 	}
 }
 
@@ -50,6 +54,13 @@ func (s *Server) HandlePostMetrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := s.windowStore.Ping(); err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"error":"Redis unavailable"}`))
+		return
+	}
+
 	resp := make(chan engine.Result, 1)
 	s.engine.ProcessEvent(req.RPS, resp)
 	result := <-resp
@@ -65,18 +76,32 @@ func (s *Server) HandleAnalyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, ok := s.engine.GetAnalyze()
-	if !ok {
+	ws, err := s.windowStore.ReadWindow()
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"error":"Redis unavailable"}`))
+		return
+	}
+
+	if len(ws) == 0 {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte(`{"error":"no data"}`))
 		return
 	}
 
+	current := ws[0]
+	history := ws[1:]
+
+	pred, anom := analysis.Analyze(history, current)
+	windowSize := len(history)
+	isWarmup := windowSize < 50
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(fmt.Sprintf(
 		`{"prediction":%f,"isAnomaly":%t,"windowSize":%d,"isWarmup":%t}`,
-		result.Prediction, result.IsAnomaly, result.WindowSize, result.IsWarmup,
+		pred, anom, windowSize, isWarmup,
 	)))
 }

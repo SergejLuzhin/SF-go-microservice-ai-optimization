@@ -9,12 +9,33 @@ import (
 	"go-microservice-ai-optimization/internal/engine"
 )
 
-func TestHandleHealthz_Get(t *testing.T) {
-	eng := engine.NewEngine()
+type noopWindowStore struct{}
+
+func (noopWindowStore) UpdateAndRead(rps float64) (float64, []float64, error) {
+	return 0, nil, nil
+}
+
+func (noopWindowStore) ReadWindow() ([]float64, error) {
+	return nil, nil
+}
+
+func (noopWindowStore) Close() error { return nil }
+
+func (noopWindowStore) Ping() error { return nil }
+
+func newHealthzServer(t *testing.T) *Server {
+	t.Helper()
+	tws := noopWindowStore{}
+	eng := engine.NewEngine(tws)
 	eng.Run()
-	defer eng.Shutdown()
-	srv := NewServer(":8080", eng)
+	t.Cleanup(func() { eng.Shutdown() })
+	srv := NewServer(":8080", eng, tws)
 	srv.SetupRoutes()
+	return srv
+}
+
+func TestHandleHealthz_Get(t *testing.T) {
+	srv := newHealthzServer(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	w := httptest.NewRecorder()
@@ -33,11 +54,7 @@ func TestHandleHealthz_Get(t *testing.T) {
 }
 
 func TestHandleHealthz_Post(t *testing.T) {
-	eng := engine.NewEngine()
-	eng.Run()
-	defer eng.Shutdown()
-	srv := NewServer(":8080", eng)
-	srv.SetupRoutes()
+	srv := newHealthzServer(t)
 
 	req := httptest.NewRequest(http.MethodPost, "/healthz", nil)
 	w := httptest.NewRecorder()
@@ -50,11 +67,7 @@ func TestHandleHealthz_Post(t *testing.T) {
 }
 
 func TestHandleHealthz_Delete(t *testing.T) {
-	eng := engine.NewEngine()
-	eng.Run()
-	defer eng.Shutdown()
-	srv := NewServer(":8080", eng)
-	srv.SetupRoutes()
+	srv := newHealthzServer(t)
 
 	req := httptest.NewRequest(http.MethodDelete, "/healthz", nil)
 	w := httptest.NewRecorder()

@@ -6,8 +6,51 @@ import (
 	"testing"
 )
 
+type testWindowStore struct {
+	rps        float64
+	current    float64
+	history    []float64
+	returnErr  error
+	readResult []float64
+}
+
+func (tws *testWindowStore) UpdateAndRead(rps float64) (float64, []float64, error) {
+	tws.rps = rps
+	return tws.current, tws.history, tws.returnErr
+}
+
+func (tws *testWindowStore) ReadWindow() ([]float64, error) {
+	return tws.readResult, nil
+}
+
+func (tws *testWindowStore) Close() error {
+	return nil
+}
+
+func (tws *testWindowStore) Ping() error {
+	return nil
+}
+
+func newTestEngine(t *testing.T) *Engine {
+	t.Helper()
+	mws := &testWindowStore{
+		current:   100.0,
+		history:   nil,
+		returnErr: nil,
+	}
+	e := NewEngine(mws)
+	e.Run()
+	t.Cleanup(func() { e.Shutdown() })
+	return e
+}
+
 func TestEngine_EmptyWindow(t *testing.T) {
-	e := NewEngine()
+	mws := &testWindowStore{
+		current:   0,
+		history:   nil,
+		returnErr: nil,
+	}
+	e := NewEngine(mws)
 	result, ok := e.GetAnalyze()
 	if ok {
 		t.Fatal("expected ok=false for empty window")
@@ -15,26 +58,23 @@ func TestEngine_EmptyWindow(t *testing.T) {
 	if result.WindowSize != 0 {
 		t.Fatalf("expected WindowSize=0, got %d", result.WindowSize)
 	}
-	e.Shutdown()
 }
 
 func TestEngine_SingleEvent(t *testing.T) {
-	e := NewEngine()
-	e.Run()
-	defer e.Shutdown()
+	e := newTestEngine(t)
 
 	resp := make(chan Result, 1)
 	e.ProcessEvent(100.0, resp)
 	result := <-resp
 
-	if result.WindowSize != 1 {
-		t.Fatalf("expected WindowSize=1, got %d", result.WindowSize)
+	if result.WindowSize != 0 {
+		t.Fatalf("expected WindowSize=0, got %d", result.WindowSize)
 	}
 	if !result.IsWarmup {
 		t.Fatal("expected IsWarmup=true for single event")
 	}
-	if result.Prediction != 100.0 {
-		t.Fatalf("expected Prediction=100.0, got %f", result.Prediction)
+	if result.Prediction != 0 {
+		t.Fatalf("expected Prediction=0 (empty history), got %f", result.Prediction)
 	}
 	if result.IsAnomaly {
 		t.Fatal("expected IsAnomaly=false for single event")
@@ -42,9 +82,13 @@ func TestEngine_SingleEvent(t *testing.T) {
 }
 
 func TestEngine_Warmup(t *testing.T) {
-	e := NewEngine()
-	e.Run()
-	defer e.Shutdown()
+	e := newTestEngine(t)
+
+	mws := e.windowStore.(*testWindowStore)
+	mws.history = make([]float64, 30)
+	for i := range mws.history {
+		mws.history[i] = 100.0
+	}
 
 	for i := 0; i < 30; i++ {
 		resp := make(chan Result, 1)
@@ -65,9 +109,13 @@ func TestEngine_Warmup(t *testing.T) {
 }
 
 func TestEngine_PostWarmup(t *testing.T) {
-	e := NewEngine()
-	e.Run()
-	defer e.Shutdown()
+	e := newTestEngine(t)
+
+	mws := e.windowStore.(*testWindowStore)
+	mws.history = make([]float64, 50)
+	for i := range mws.history {
+		mws.history[i] = 100.0
+	}
 
 	for i := 0; i < 51; i++ {
 		resp := make(chan Result, 1)
@@ -88,15 +136,14 @@ func TestEngine_PostWarmup(t *testing.T) {
 }
 
 func TestEngine_AnomalyDetection(t *testing.T) {
-	e := NewEngine()
-	e.Run()
-	defer e.Shutdown()
+	e := newTestEngine(t)
 
-	for i := 0; i < 50; i++ {
-		resp := make(chan Result, 1)
-		e.ProcessEvent(100.0, resp)
-		<-resp
+	mws := e.windowStore.(*testWindowStore)
+	mws.history = make([]float64, 50)
+	for i := range mws.history {
+		mws.history[i] = 100.0
 	}
+	mws.current = 350.0
 
 	resp := make(chan Result, 1)
 	e.ProcessEvent(350.0, resp)
@@ -108,16 +155,14 @@ func TestEngine_AnomalyDetection(t *testing.T) {
 }
 
 func TestEngine_NormalEvent(t *testing.T) {
-	e := NewEngine()
-	e.Run()
-	defer e.Shutdown()
+	e := newTestEngine(t)
 
-	for i := 0; i < 50; i++ {
-		rps := 100.0 + 10*math.Sin(float64(i))
-		resp := make(chan Result, 1)
-		e.ProcessEvent(rps, resp)
-		<-resp
+	mws := e.windowStore.(*testWindowStore)
+	mws.history = make([]float64, 50)
+	for i := range mws.history {
+		mws.history[i] = 100.0 + 10*math.Sin(float64(i))
 	}
+	mws.current = 105.0
 
 	resp := make(chan Result, 1)
 	e.ProcessEvent(105.0, resp)
@@ -129,9 +174,13 @@ func TestEngine_NormalEvent(t *testing.T) {
 }
 
 func TestEngine_ParallelRequests(t *testing.T) {
-	e := NewEngine()
-	e.Run()
-	defer e.Shutdown()
+	e := newTestEngine(t)
+
+	mws := e.windowStore.(*testWindowStore)
+	mws.history = make([]float64, 50)
+	for i := range mws.history {
+		mws.history[i] = 100.0
+	}
 
 	var wg sync.WaitGroup
 	results := make([]Result, 20)
@@ -160,14 +209,15 @@ func TestEngine_ParallelRequests(t *testing.T) {
 }
 
 func TestEngine_Shutdown(t *testing.T) {
-	e := NewEngine()
-	e.Run()
+	e := newTestEngine(t)
 
+	mws := e.windowStore.(*testWindowStore)
 	for i := 0; i < 5; i++ {
+		mws.history = make([]float64, i)
+		mws.current = float64(i)
+
 		resp := make(chan Result, 1)
 		e.ProcessEvent(float64(i), resp)
 		<-resp
 	}
-
-	e.Shutdown()
 }
