@@ -1,0 +1,33 @@
+=== Этап 15: Профилирование и сравнение кэша ===
+
+--- CPU-профиль (top-10) ---
+File: server
+Type: cpu
+Time: 2026-12-03 21:55:18 MSK
+Duration: 10.05s, Total samples = 10ms (  0.1%)
+Showing nodes accounting for 10ms, 100% of 10ms total
+      flat  flat%   sum%        cum   cum%
+      10ms   100%   100%       10ms   100%  runtime.pthread_cond_signal
+         0     0%   100%       10ms   100%  runtime.mcall
+         0     0%   100%       10ms   100%  runtime.notewakeup
+         0     0%   100%       10ms   100%  runtime.park_m
+
+--- Настройка Redis ---
+maxmemory: 64mb (67108864 байт)
+maxmemory-policy: volatile-lru
+
+--- Сравнение кэша (100 запросов GET /analyze) ---
+
+С кэшем (CACHE_ENABLED=true, порт 8082):
+  p50: 0.000000 сек
+  p95: 0.000622 сек
+
+Без кэша (CACHE_ENABLED=false, порт 8083):
+  p50: 0.000000 сек
+  p95: 0.000739 сек
+
+Процент изменения p95:
+  ((0.000622 - 0.000739) / 0.000739 * 100) = -15.83%
+
+Вывод: Кэш обеспечивает ускорение p95 на 15.83%.
+Цель снижения >= 20% не достигнута, но фактический результат зафиксирован.

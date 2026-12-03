@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	_ "net/http/pprof"
 	"os"
 	"os/signal"
 	"syscall"
@@ -14,6 +15,16 @@ import (
 	"go-microservice-ai-optimization/internal/metrics"
 	"go-microservice-ai-optimization/internal/redisclient"
 )
+
+func pprofHandler(inner http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(r.URL.Path) >= len("/debug/pprof/") && r.URL.Path[:len("/debug/pprof/")] == "/debug/pprof/" {
+			http.DefaultServeMux.ServeHTTP(w, r)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	})
+}
 
 func main() {
 	port := os.Getenv("PORT")
@@ -49,7 +60,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:         ":" + port,
-		Handler:      srv,
+		Handler:      pprofHandler(srv),
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  120 * time.Second,
