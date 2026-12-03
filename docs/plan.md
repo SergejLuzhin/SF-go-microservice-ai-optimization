@@ -72,7 +72,7 @@
 - **Чего не допустить.** Проверить контекст `kubectl` и доступность образа для архитектуры узла. Не поднимать Redis Cluster или репликацию, не коммитить пароль.
 - **Проверки.** `kubectl get nodes`, `kubectl top nodes`; ingress-контроллер и Redis готовы, Redis отвечает на `PING`.
 
-### 09. Deployment, Service, ConfigMap и Ingress приложения — `pending`
+### 09. Deployment, Service, ConfigMap и Ingress приложения — `completed`
 
 - **Что сделать.** Загрузить образ через `minikube image load`. Добавить Deployment Go с двумя репликами, Service, ConfigMap с настройками, HTTP readiness на `/healthz` и NGINX Ingress для `/metrics` и `/analyze`. Указать CPU request для HPA и подключить Redis через Service.
 - **Чего не допустить.** Не использовать `imagePullPolicy: Always` для локального образа и не путать порты контейнера и Service. При необходимости на macOS пробросить порт ingress-контроллера, а не одного Pod приложения.
