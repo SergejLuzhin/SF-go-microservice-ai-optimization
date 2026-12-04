@@ -1,0 +1,574 @@
+=== HPA Timeline (Stage 22) ===
+Start: 2026-12-04T13:33:34Z
+--- 2026-12-04T13:33:34Z ---
+CPU 2026-12-04T13:33:34Z:
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    57Mi   
+go-service-bc8cc7d6-khmhh   1m    59Mi   
+
+22 desired/ desired/22 ready ready
+
+CPU 2026-12-04T13:33:49Z:
+--- 2026-12-04T13:33:49Z ---
+go-service-bc8cc7d6-7vkx9   1m    57Mi   
+go-service-bc8cc7d6-khmhh   1m    59Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:34:04Z:
+--- 2026-12-04T13:34:04Z ---
+go-service-bc8cc7d6-7vkx9   4m    57Mi   
+go-service-bc8cc7d6-khmhh   11m   60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:34:19Z:
+--- 2026-12-04T13:34:19Z ---
+go-service-bc8cc7d6-7vkx9   4m    57Mi   
+go-service-bc8cc7d6-khmhh   11m   60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 15%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:34:34Z:
+--- 2026-12-04T13:34:34Z ---
+go-service-bc8cc7d6-7vkx9   4m    57Mi   
+go-service-bc8cc7d6-khmhh   11m   60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 15%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:34:49Z:
+--- 2026-12-04T13:34:49Z ---
+go-service-bc8cc7d6-7vkx9   4m    57Mi   
+go-service-bc8cc7d6-khmhh   11m   60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 15%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:35:04Z:
+--- 2026-12-04T13:35:04Z ---
+go-service-bc8cc7d6-7vkx9   95m   61Mi   
+go-service-bc8cc7d6-khmhh   97m   64Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 15%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:35:20Z:
+--- 2026-12-04T13:35:20Z ---
+go-service-bc8cc7d6-7vkx9   95m   61Mi   
+go-service-bc8cc7d6-khmhh   97m   64Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 192%/70%   2     5     2     22h
+4 desired/2 ready
+CPU 2026-12-04T13:35:35Z:
+--- 2026-12-04T13:35:35Z ---
+go-service-bc8cc7d6-7vkx9   95m   61Mi   
+go-service-bc8cc7d6-khmhh   97m   64Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 192%/70%   2     5     4     22h
+5 desired/4 ready
+CPU 2026-12-04T13:35:50Z:
+go-service-bc8cc7d6-7vkx9   95m   61Mi   
+go-service-bc8cc7d6-khmhh   97m   64Mi   
+
+--- 2026-12-04T13:35:50Z ---
+go-service-hpa   Deployment/go-service   cpu: 192%/70%   2     5     5     22h
+5 desired/5 ready
+CPU 2026-12-04T13:36:05Z:
+--- 2026-12-04T13:36:05Z ---
+go-service-bc8cc7d6-7vkx9   76m   63Mi   
+go-service-bc8cc7d6-khmhh   69m   63Mi   
+go-service-bc8cc7d6-lbvbk   44m   51Mi   
+go-service-bc8cc7d6-ncpqb   46m   53Mi   
+go-service-bc8cc7d6-sklgc   39m   51Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 192%/70%   2     5     5     22h
+5 desired/5 ready
+CPU 2026-12-04T13:36:20Z:
+--- 2026-12-04T13:36:20Z ---
+go-service-bc8cc7d6-7vkx9   76m   63Mi   
+go-service-bc8cc7d6-khmhh   69m   63Mi   
+go-service-bc8cc7d6-lbvbk   44m   51Mi   
+go-service-bc8cc7d6-ncpqb   46m   53Mi   
+go-service-bc8cc7d6-sklgc   39m   51Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 145%/70%   2     5     5     22h
+5 desired/5 ready
+CPU 2026-12-04T13:36:35Z:
+--- 2026-12-04T13:36:35Z ---
+go-service-bc8cc7d6-7vkx9   76m   63Mi   
+go-service-bc8cc7d6-khmhh   69m   63Mi   
+go-service-bc8cc7d6-lbvbk   44m   51Mi   
+go-service-bc8cc7d6-ncpqb   46m   53Mi   
+go-service-bc8cc7d6-sklgc   39m   51Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 145%/70%   2     5     5     22h
+5 desired/5 ready
+CPU 2026-12-04T13:36:50Z:
+--- 2026-12-04T13:36:50Z ---
+go-service-bc8cc7d6-7vkx9   76m   63Mi   
+go-service-bc8cc7d6-khmhh   69m   63Mi   
+go-service-bc8cc7d6-lbvbk   44m   51Mi   
+go-service-bc8cc7d6-ncpqb   46m   53Mi   
+go-service-bc8cc7d6-sklgc   39m   51Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 145%/70%   2     5     5     22h
+5 desired/5 ready
+CPU 2026-12-04T13:37:05Z:
+--- 2026-12-04T13:37:05Z ---
+go-service-bc8cc7d6-7vkx9   41m   63Mi   
+go-service-bc8cc7d6-khmhh   39m   63Mi   
+go-service-bc8cc7d6-lbvbk   38m   52Mi   
+go-service-bc8cc7d6-ncpqb   42m   56Mi   
+go-service-bc8cc7d6-sklgc   41m   54Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 145%/70%   2     5     5     22h
+5 desired/5 ready
+CPU 2026-12-04T13:37:20Z:
+--- 2026-12-04T13:37:20Z ---
+go-service-bc8cc7d6-7vkx9   41m   63Mi   
+go-service-bc8cc7d6-khmhh   39m   63Mi   
+go-service-bc8cc7d6-lbvbk   38m   52Mi   
+go-service-bc8cc7d6-ncpqb   42m   56Mi   
+go-service-bc8cc7d6-sklgc   41m   54Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 80%/70%   2     5     5     22h
+5 desired/5 ready
+=== Final State ===
+End: 2026-12-04T13:37:21Z
+NAME             REFERENCE               TARGETS        MINPODS   MAXPODS   REPLICAS   AGE
+go-service-hpa   Deployment/go-service   cpu: 80%/70%   2         5         5          22h
+5 desired/5 ready
+go-service-bc8cc7d6-7vkx9 Ready=True go-service-bc8cc7d6-khmhh Ready=True go-service-bc8cc7d6-lbvbk Ready=True go-service-bc8cc7d6-ncpqb Ready=True go-service-bc8cc7d6-sklgc Ready=True  Ready= 
+Name:                                                  go-service-hpa
+Namespace:                                             go-service
+Labels:                                                <none>
+Annotations:                                           <none>
+CreationTimestamp:                                     Thu, 03 Dec 2026 17:59:41 +0300
+Reference:                                             Deployment/go-service
+Metrics:                                               ( current / target )
+  resource cpu on pods  (as a percentage of request):  80% (40m) / 70%
+Min replicas:                                          2
+Max replicas:                                          5
+Deployment pods:                                       5 current / 5 desired
+Conditions:
+  Type            Status  Reason            Message
+  ----            ------  ------            -------
+  AbleToScale     True    ReadyForNewScale  recommended size matches current size
+  ScalingActive   True    ValidMetricFound  the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)
+  ScalingLimited  True    TooManyReplicas   the desired replica count is more than the maximum replica count
+  ScaledToZero    False   NotScaledToZero   the HPA controller did not scale the workload to zero
+Events:
+  Type    Reason             Age                   From                       Message
+  ----    ------             ----                  ----                       -------
+  Normal  SuccessfulRescale  2m6s (x2 over 5h50m)  horizontal-pod-autoscaler  New size: 4; reason: cpu resource utilization (percentage of request) above target
+  Normal  SuccessfulRescale  111s (x2 over 5h49m)  horizontal-pod-autoscaler  New size: 5; reason: cpu resource utilization (percentage of request) above target
+CPU 2026-12-04T13:37:35Z:
+--- 2026-12-04T13:37:35Z ---
+go-service-bc8cc7d6-7vkx9   41m   63Mi   
+go-service-bc8cc7d6-khmhh   39m   63Mi   
+go-service-bc8cc7d6-lbvbk   38m   52Mi   
+go-service-bc8cc7d6-ncpqb   42m   56Mi   
+go-service-bc8cc7d6-sklgc   41m   54Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 80%/70%   2     5     5     22h
+5 desired/5 ready
+CPU 2026-12-04T13:37:50Z:
+--- 2026-12-04T13:37:50Z ---
+go-service-hpa   Deployment/go-service   cpu: 80%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   41m   63Mi   
+go-service-bc8cc7d6-khmhh   39m   63Mi   
+go-service-bc8cc7d6-lbvbk   38m   52Mi   
+go-service-bc8cc7d6-ncpqb   42m   56Mi   
+go-service-bc8cc7d6-sklgc   41m   54Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:38:05Z:
+--- 2026-12-04T13:38:05Z ---
+go-service-hpa   Deployment/go-service   cpu: 80%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    63Mi   
+go-service-bc8cc7d6-khmhh   1m    63Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    56Mi   
+go-service-bc8cc7d6-sklgc   1m    55Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:38:21Z:
+--- 2026-12-04T13:38:21Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    63Mi   
+go-service-bc8cc7d6-khmhh   1m    63Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    56Mi   
+go-service-bc8cc7d6-sklgc   1m    55Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:38:36Z:
+--- 2026-12-04T13:38:36Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    63Mi   
+go-service-bc8cc7d6-khmhh   1m    63Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    56Mi   
+go-service-bc8cc7d6-sklgc   1m    55Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:38:51Z:
+--- 2026-12-04T13:38:51Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    63Mi   
+go-service-bc8cc7d6-khmhh   1m    63Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    56Mi   
+go-service-bc8cc7d6-sklgc   1m    55Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:39:06Z:
+--- 2026-12-04T13:39:06Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    63Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    57Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:39:21Z:
+--- 2026-12-04T13:39:21Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    63Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    57Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:39:36Z:
+--- 2026-12-04T13:39:36Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    63Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    57Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:39:51Z:
+--- 2026-12-04T13:39:52Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    63Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    57Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:40:07Z:
+--- 2026-12-04T13:40:07Z ---
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    53Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    57Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+5 desired/5 ready
+CPU 2026-12-04T13:40:22Z:
+--- 2026-12-04T13:40:22Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    53Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    57Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:40:37Z:
+--- 2026-12-04T13:40:37Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    53Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    57Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:40:52Z:
+--- 2026-12-04T13:40:52Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    53Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    57Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:41:07Z:
+--- 2026-12-04T13:41:07Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    53Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    58Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:41:22Z:
+--- 2026-12-04T13:41:22Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    53Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    58Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:41:37Z:
+--- 2026-12-04T13:41:38Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    53Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    58Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:41:53Z:
+--- 2026-12-04T13:41:53Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    53Mi   
+go-service-bc8cc7d6-ncpqb   1m    57Mi   
+go-service-bc8cc7d6-sklgc   1m    58Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:42:08Z:
+--- 2026-12-04T13:42:08Z ---
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    56Mi   
+go-service-bc8cc7d6-sklgc   1m    58Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+5 desired/5 ready
+CPU 2026-12-04T13:42:23Z:
+--- 2026-12-04T13:42:23Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    56Mi   
+go-service-bc8cc7d6-sklgc   1m    58Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:42:38Z:
+--- 2026-12-04T13:42:38Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    56Mi   
+go-service-bc8cc7d6-sklgc   1m    58Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:42:53Z:
+--- 2026-12-04T13:42:53Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+go-service-bc8cc7d6-lbvbk   1m    52Mi   
+go-service-bc8cc7d6-ncpqb   1m    56Mi   
+go-service-bc8cc7d6-sklgc   1m    58Mi   
+
+5 desired/5 ready
+CPU 2026-12-04T13:43:08Z:
+--- 2026-12-04T13:43:08Z ---
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     5     22h
+2 desired/2 ready
+CPU 2026-12-04T13:43:23Z:
+--- 2026-12-04T13:43:23Z ---
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:43:38Z:
+--- 2026-12-04T13:43:38Z ---
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:43:54Z:
+--- 2026-12-04T13:43:54Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    61Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:44:09Z:
+--- 2026-12-04T13:44:09Z ---
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:44:24Z:
+--- 2026-12-04T13:44:24Z ---
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:44:39Z:
+--- 2026-12-04T13:44:39Z ---
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:44:54Z:
+--- 2026-12-04T13:44:54Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:45:09Z:
+--- 2026-12-04T13:45:09Z ---
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:45:24Z:
+--- 2026-12-04T13:45:24Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:45:39Z:
+--- 2026-12-04T13:45:39Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:45:54Z:
+--- 2026-12-04T13:45:54Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:46:10Z:
+--- 2026-12-04T13:46:10Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:46:25Z:
+--- 2026-12-04T13:46:25Z ---
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:46:40Z:
+--- 2026-12-04T13:46:40Z ---
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:46:55Z:
+--- 2026-12-04T13:46:55Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:47:10Z:
+--- 2026-12-04T13:47:10Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:47:25Z:
+--- 2026-12-04T13:47:25Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:47:40Z:
+--- 2026-12-04T13:47:40Z ---
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:47:55Z:
+--- 2026-12-04T13:47:55Z ---
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:48:11Z:
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+--- 2026-12-04T13:48:11Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:48:26Z:
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+--- 2026-12-04T13:48:26Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+2 desired/2 ready
+CPU 2026-12-04T13:48:41Z:
+--- 2026-12-04T13:48:41Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:48:56Z:
+--- 2026-12-04T13:48:56Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:49:11Z:
+--- 2026-12-04T13:49:11Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:49:26Z:
+--- 2026-12-04T13:49:26Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:49:41Z:
+--- 2026-12-04T13:49:41Z ---
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     22h
+go-service-bc8cc7d6-7vkx9   1m    64Mi   
+go-service-bc8cc7d6-khmhh   1m    60Mi   
+
+2 desired/2 ready
+CPU 2026-12-04T13:49:57Z:
+--- 2026-12-04T13:49:57Z ---

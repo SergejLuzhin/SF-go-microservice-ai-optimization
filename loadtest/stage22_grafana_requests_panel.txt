@@ -1,0 +1,6 @@
+Название: Requests
+Количество панелей: 2
+  Панель: RPS (Requests per Second)
+    Query: sum(rate(go_service_metrics_accepted_total[1m]))
+  Панель: p95 Latency
+    Query: histogram_quantile(0.95, sum(rate(go_service_post_duration_seconds_bucket[5m])) ...

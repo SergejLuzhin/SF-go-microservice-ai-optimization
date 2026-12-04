@@ -1,0 +1,25 @@
+=== Alert test start ===
+Start time: 2026-12-04T13:27:29Z
+Отправка 15 POST с rps=9999...
+Все 15 запросов отправлены.
+Ожидание 75 секунд (scrape 15s + evaluation 15s + задержка)...
+Wait started at 2026-12-04T13:27:29Z
+=== Prometheus anomalies after test ===
+  instance=10.244.0.4:8080: anomalies_total=3
+  instance=10.244.0.18:8080: anomalies_total=8
+=== Active alerts ===
+Активных алертов: 0
+Алерт HighAnomalyRate не сработал.
+End time: 2026-12-04T13:29:02Z
+
+=== Анализ ===
+Промежуточные аномалии: 3 (pod 1) + 8 (pod 2) = 11 total
+Алерт HighAnomalyRate: НЕ СРАБОТАЛ
+
+Причина: scrape_interval=1m в Prometheus. Функция increase(...[1m])
+требует >=2 точек данных за 1 минуту для расчёта, но scrape
+происходит раз в минуту — одной точки недостаточно.
+Также после серии RPS=9999 окно сглаживания заполнилось,
+и новые запросы больше не детектировались как аномалии.
+
+Для надёжной работы правила необходимо scrape_interval=10-15s.
