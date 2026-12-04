@@ -8,3 +8,5 @@ k8s/.redis-password
 # Temporary files
 *.tmp
 *.temp
+
+/loadtest

@@ -1,50 +1,45 @@
 # State Checkpoint
 
-**Текущий этап:** 22 — завершён
-**Следующий этап:** 23 — Повторить нагрузочные измерения — `pending`
+**Текущий этап:** 23 — завершён (refactor-plan.md)
+**Следующий этап:** 24 — Повторить сравнение кэша и профилирование — `pending`
 
 ## Готовое
-- Этапы 01–22: все completed.
-- **Этап 22 completed:** повторены проверки мониторинга и масштабирования.
-  - Запущены port-forward'ы для Prometheus (9090), Grafana (3000), Ingress (8080).
-  - Проверен Prometheus: 2 реплики, оба `health=up`. ✅ PASS
-  - Проверены Grafana дашборды: `go-service-requests` (RPS + p95) и `go-service-analytics` (аномалии/мин). ✅ PASS
-  - Проверен алерт HighAnomalyRate: аномалии обнаружены (11 total), но алерт **не сработал** — причина: `scrape_interval=1m` в Prometheus. Рекомендовано `scrape_interval=10-15s`. ❌ FAIL (документировано)
-  - Проверен HPA: конфигурация верна (CPU 70%, min=2, max=5, current CPU=2%). ✅ PASS
-  - Нагрузочный прогон 3 минуты (800 пользователей): HPA вырос с 2 до 5 реплик. ✅ PASS
-    - POST /metrics: 82,809 запросов, 0 ошибок (~480 POST/с)
-    - p95 POST: 6ms, p95 GET: 6ms
-  - Создано 17 файлов артефактов в `loadtest/stage22_*`.
-  - Скриншоты UI: NOT_RUN (требуют ручного выполнения).
+- Этапы 01–22 (docs/plan.md) и 18–23 (refactor-plan.md): completed.
+- **Этап 23 completed:** повторены нагрузочные измерения, только `POST /metrics`, трафик через Ingress.
+  - Новый сценарий `loadtest/locustfile_post_only.py` (POST-only; smoke: 476 POST, 0 ошибок, ~0.8 POST/с на пользователя).
+  - **Run A** (650 users, 6 мин): 518.96 успешных POST/с за 299-с интервал (155168 запросов), p95 = 6 мс, успехи 100.00%, HPA 2→4→5 реплик. Контроль по `sum(go_service_metrics_accepted_total)`: дельта 184171 против ожидаемых 184167 (0.002%).
+  - **Run B** (1400 users, 3.5 мин): 1116.00 успешных POST/с за заранее выбранный устойчивый интервал 145 с (0 ошибок в интервале; сохранён `stage23_runB_stable_window.csv`). p95 за прогон 30 мс, успехи 99.96% (88×HTTP 502 в одну секунду разгона при scale-down HPA 5→2 и восстановлении до 5).
+  - Все 5 целей из docs/plan.md — **PASS** (~500 POST/с × 5 мин; p95 < 50 мс; успехи ≥99%; 4+ реплик; ≥1000 POST/с за ≥60 с).
+  - Независимая проверка `stage-tester`: **STATUS: PASS** (независимый пересчёт метрик из CSV подтвердил все числа; 2 minor-замечания исправлены косметически).
+  - Go-код не изменялся: gofmt/build/test — NOT_RUN (не применимо).
+  - Артефакты: 31 файл `loadtest/stage23_*` + `loadtest/locustfile_post_only.py`; итог — `loadtest/stage23_results.txt`.
 
 ## Затронутые файлы
 | Файл | Статус |
 |---|---|
-| `stages/stage-22.md` | **Создан** — детальный план этапа 22 (815 строк) |
-| `loadtest/stage22_*.txt` | **Создано** — 12 текстовых артефактов (baseline, checks, results) |
-| `loadtest/stage22_*.json` | **Создано** — JSON-дампы Prometheus API и Grafana dashboards |
-| `loadtest/stage22_locust.log` | **Создан** — лог нагрузочного прогона |
-| `loadtest/stage22_hpa_timeline.txt` | **Создан** — таймлайн HPA каждые 15 сек |
-| `loadtest/stage22_hpa_analysis.txt` | **Создан** — анализ масштабирования |
-| `loadtest/stage22_results.txt` | **Создан** — итоговый файл результатов |
-| `loadtest/stage22__*.csv` | **Создано** — CSV отчёты Locust |
-| `refactor-plan.md` | **Изменён** — этап 22 → `completed`, добавлены результаты |
+| `loadtest/locustfile_post_only.py` | **Создан** — POST-only сценарий Locust |
+| `loadtest/stage23_*` (31 файл) | **Создано** — логи, CSV, baseline'ы, HPA-таймлайны, отчёты runA/runB, results |
+| `stages/stage-23.md` | **Создан** — детальный план этапа |
+| `refactor-plan.md` | **Изменён** — этап 23 → `completed`, добавлены результаты |
+| `docs/state.md` | **Изменён** — checkpoint |
+| `loadtest/stage22_hpa_timeline.txt` | Пользовательское изменение (до этапа, не тронато) |
 
-## Результаты проверок (этап 22)
+## Результаты проверок (этап 23)
 | Критерий | Статус |
 |---|---|
-| AC-1: Prometheus ≥2 реплики, health=up | PASS |
-| AC-2: Grafana дашборд Requests с RPS+p95 | PASS |
-| AC-3: Grafana дашборд Analytics с аномалиями | PASS |
-| AC-4: Alertmanager HighAnomalyRate firing | FAIL (scrape_interval=1m) |
-| AC-5: HPA CPU 70%, min=2, max=5, metric≠unknown | PASS |
-| AC-6: HPA рост до ≥4 реплик | PASS (вырос до 5) |
-| AC-7: Результаты сохранены | PASS |
-| AC-8: Скриншоты сохранены | NOT_RUN |
+| Цель 1: ~500 POST/с × 5 мин (Run A) | PASS — 518.96 POST/с |
+| Цель 2: p95 < 50 мс | PASS — 6 мс (Run A), 30 мс (Run B) |
+| Цель 3: успехи ≥99% | PASS — 100.00% / 99.96% |
+| Цель 4: 4+ готовых реплик HPA | PASS — 5 (текущий прогон) |
+| Цель 5: ≥1000 POST/с за интервал ≥60 с | PASS — 1116.00 POST/с за 145 с |
+| Независимая проверка stage-tester | PASS |
+| gofmt / go build / go test / -race | NOT_RUN (Go-код не изменялся) |
 
-## Известные проблемы
-- **Алерт Alertmanager не срабатывает** при scrape_interval=1m: правило `increase(...[1m])` требует ≥2 точек данных за 1 минуту, но scrape происходит раз в минуту — одной точки недостаточно. Решение: снизить `scrape_interval` до 10-15s (изменение Prometheus config).
-- **Скриншоты не выполнены**: автоматизированный доступ к UI не предусмотрен, требуется ручное выполнение.
+## Известные проблемы (не блокируют этап 23)
+- **88×HTTP 502 в Run B:** единственный всплеск 17:40:58–59Z при кратковременном scale-down HPA 5→2 (решение по CPU-образцам до набора нагрузки); HPA восстановила 5 реплик за ~75 с; на скорости плато не повлияло.
+- **sum()-контроль Prometheus непригоден для Run B:** замена 3 подов (счётчики обнулились) + пропуски скрейпов при `scrape_interval=1m`. Для Run A контроль сошёлся (0.002%).
+- **Алерт HighAnomalyRate не срабатывает** (этап 22): причина `scrape_interval=1m`; рекомендация 10–15 с — не исправлялась.
+- В `stats_history` Locust 2.48 пишутся только строки Aggregated; для POST-only сценария тождественны POST /metrics (подтверждено stats.csv).
 
 ## Следующий шаг
-Этап 23 — Повторить нагрузочные измерения: отдельный сценарий только `POST /metrics`, 500 POST/с × 5 мин, затем 1000 POST/с × 1 мин с устойчивым интервалом. Сравнение с целями плана (`docs/plan.md`).
+Этап 24 — Повторить сравнение кэша и профилирование: `GET /analyze` с кэшем и без на одном заполненном окне, проверка Redis `maxmemory`/`volatile-lru`, при необходимости CPU-профиль; цель — снижение p95 ≥20% (честный статус, если меньше).
