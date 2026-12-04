@@ -1,0 +1,84 @@
+=== 2026-12-04T17:28:42Z ===
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     26h
+2 ready / 2 desired
+=== 2026-12-04T17:28:58Z ===
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2     5     2     26h
+2 ready / 2 desired
+=== 2026-12-04T17:29:13Z ===
+go-service-hpa   Deployment/go-service   cpu: 21%/70%   2     5     2     26h
+2 ready / 2 desired
+=== 2026-12-04T17:29:28Z ===
+go-service-hpa   Deployment/go-service   cpu: 21%/70%   2     5     2     26h
+2 ready / 2 desired
+=== 2026-12-04T17:29:43Z ===
+go-service-hpa   Deployment/go-service   cpu: 21%/70%   2     5     2     26h
+2 ready / 2 desired
+=== 2026-12-04T17:29:58Z ===
+go-service-hpa   Deployment/go-service   cpu: 21%/70%   2     5     2     26h
+2 ready / 2 desired
+=== 2026-12-04T17:30:13Z ===
+go-service-hpa   Deployment/go-service   cpu: 176%/70%   2     5     2     26h
+2 ready / 4 desired
+=== 2026-12-04T17:30:28Z ===
+go-service-hpa   Deployment/go-service   cpu: 176%/70%   2     5     4     26h
+4 ready / 5 desired
+=== 2026-12-04T17:30:43Z ===
+go-service-hpa   Deployment/go-service   cpu: 176%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:30:58Z ===
+go-service-hpa   Deployment/go-service   cpu: 176%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:31:14Z ===
+go-service-hpa   Deployment/go-service   cpu: 129%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:31:29Z ===
+go-service-hpa   Deployment/go-service   cpu: 129%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:31:44Z ===
+go-service-hpa   Deployment/go-service   cpu: 129%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:31:59Z ===
+go-service-hpa   Deployment/go-service   cpu: 129%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:32:14Z ===
+go-service-hpa   Deployment/go-service   cpu: 88%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:32:29Z ===
+go-service-hpa   Deployment/go-service   cpu: 88%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:32:44Z ===
+go-service-hpa   Deployment/go-service   cpu: 88%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:32:59Z ===
+go-service-hpa   Deployment/go-service   cpu: 88%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:33:15Z ===
+go-service-hpa   Deployment/go-service   cpu: 85%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:33:30Z ===
+go-service-hpa   Deployment/go-service   cpu: 85%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:33:45Z ===
+go-service-hpa   Deployment/go-service   cpu: 85%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:34:00Z ===
+go-service-hpa   Deployment/go-service   cpu: 85%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:34:15Z ===
+go-service-hpa   Deployment/go-service   cpu: 85%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:34:30Z ===
+go-service-hpa   Deployment/go-service   cpu: 85%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:34:45Z ===
+go-service-hpa   Deployment/go-service   cpu: 85%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:35:00Z ===
+go-service-hpa   Deployment/go-service   cpu: 85%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:35:15Z ===
+go-service-hpa   Deployment/go-service   cpu: 74%/70%   2     5     5     26h
+5 ready / 5 desired
+=== 2026-12-04T17:35:31Z ===
+go-service-hpa   Deployment/go-service   cpu: 74%/70%   2     5     5     26h
+5 ready / 5 desired

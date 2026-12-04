@@ -1,0 +1,41 @@
+=== Дата проверки: 2026-12-04T18:19:36Z ===
+=== PING ===
+PONG
+=== CONFIG GET maxmemory ===
+maxmemory
+0
+=== CONFIG GET maxmemory-policy ===
+maxmemory-policy
+noeviction
+=== INFO memory (head) ===
+# Memory
+used_memory:1777384
+used_memory_human:1.70M
+used_memory_rss:18694144
+used_memory_rss_human:17.83M
+used_memory_peak:3055632
+used_memory_peak_human:2.91M
+used_memory_peak_time:1796370387
+used_memory_peak_perc:58.17%
+used_memory_overhead:1488616
+used_memory_startup:1227792
+used_memory_dataset:288768
+used_memory_dataset_perc:52.54%
+allocator_allocated:12465592
+allocator_active:21692416
+allocator_resident:24707072
+allocator_muzzy:0
+total_system_memory:8217751552
+total_system_memory_human:7.65G
+used_memory_lua:32768
+=== LLEN window:metrics ===
+51
+=== CONFIG SET maxmemory 64mb ===
+OK
+=== CONFIG SET maxmemory-policy volatile-lru ===
+OK
+=== Повторная проверка (на момент настройки) ===
+maxmemory
+67108864
+maxmemory-policy
+volatile-lru

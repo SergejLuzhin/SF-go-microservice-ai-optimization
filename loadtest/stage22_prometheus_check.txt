@@ -1,0 +1,4 @@
+Количество target go-service: 2
+  PASS | instance=10.244.0.4:8080 | pod=? | health=up
+  PASS | instance=10.244.0.18:8080 | pod=? | health=up
+ИТОГ: ДВЕ РЕПИКИ up — PASS

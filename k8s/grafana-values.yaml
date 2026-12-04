@@ -1,0 +1,24 @@
+adminUser: admin
+adminPassword: admin
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        uid: go-service-prometheus
+        url: http://prometheus-server.go-service.svc.cluster.local:80
+        isDefault: true
+        editable: false
+
+persistence:
+  enabled: false
+
+service:
+  type: ClusterIP
+
+sidecar:
+  dashboards:
+    enabled: false

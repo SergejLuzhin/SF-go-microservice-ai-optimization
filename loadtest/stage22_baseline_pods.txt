@@ -1,0 +1,10 @@
+NAME                                                 READY   STATUS    RESTARTS        AGE     IP             NODE       NOMINATED NODE   READINESS GATES
+go-service-bc8cc7d6-7vkx9                            1/1     Running   0               5h35m   10.244.0.18    minikube   <none>           <none>
+go-service-bc8cc7d6-khmhh                            1/1     Running   3 (5h41m ago)   22h     10.244.0.4     minikube   <none>           <none>
+grafana-b5df779c9-cgdrz                              1/1     Running   1 (5h42m ago)   20h     10.244.0.10    minikube   <none>           <none>
+prometheus-alertmanager-0                            1/1     Running   1 (5h42m ago)   21h     10.244.0.14    minikube   <none>           <none>
+prometheus-kube-state-metrics-67df8f584c-s6jp7       1/1     Running   2 (5h41m ago)   21h     10.244.0.13    minikube   <none>           <none>
+prometheus-prometheus-node-exporter-ft2v6            1/1     Running   1 (5h42m ago)   21h     192.168.49.2   minikube   <none>           <none>
+prometheus-prometheus-pushgateway-7fb9d4849f-th8qp   1/1     Running   1 (5h42m ago)   21h     10.244.0.5     minikube   <none>           <none>
+prometheus-server-55f5d97c7b-q9j4j                   1/1     Running   1 (5h42m ago)   21h     10.244.0.15    minikube   <none>           <none>
+redis-master-0                                       1/1     Running   1 (5h42m ago)   23h     10.244.0.16    minikube   <none>           <none>

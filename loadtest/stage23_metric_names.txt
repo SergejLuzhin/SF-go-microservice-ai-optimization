@@ -1,0 +1,5 @@
+        "go_service_anomalies_total",
+        "go_service_metrics_accepted_total",
+        "go_service_post_duration_seconds_bucket",
+        "go_service_post_duration_seconds_count",
+        "go_service_post_duration_seconds_sum",

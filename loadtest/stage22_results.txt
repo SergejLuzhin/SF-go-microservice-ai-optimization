@@ -1,0 +1,71 @@
+# Результаты проверки мониторинга и масштабирования (Этап 22)
+# Выполнено: 2026-12-04T13:38:16Z
+
+## Условия
+- Кластер: Minikube (driver: docker)
+- Namespace: go-service
+- Реплики приложения (базовое): 2
+- HPA: CPU target 70%, minReplicas=2, maxReplicas=5
+- Prometheus scrape_interval: 1m, evaluation_interval: 1m
+
+## Сводка проверок
+
+| # | Проверка | Результат | Файл-артефакт |
+|---|---|---|---|
+| 1 | Prometheus: 2 реплики up | PASS | stage22_prometheus_check.txt |
+| 2 | Grafana: 2 дашборда найдены | PASS | stage22_grafana_dashboards.txt |
+| 3 | Grafana Requests: RPS + p95 панели | PASS | stage22_grafana_requests_panel.txt |
+| 4 | Grafana Analytics: anomalies панель | PASS | stage22_grafana_analytics_panel.txt |
+| 5 | Alertmanager: HighAnomalyRate firing | FAIL (см. причину) | stage22_alert_test.txt |
+| 6 | HPA: CPU 70%, min 2, max 5 | PASS | stage22_hpa_config.txt |
+| 7 | HPA: рост до 5 реплик | PASS | stage22_hpa_analysis.txt |
+| 8 | Результаты сохранены в loadtest/ | PASS | loadtest/stage22_*.txt |
+
+## Детали
+
+### AC-1: Prometheus targets — PASS
+- 2 target'а go-service, оба health=up
+- Счётчики разделены по инстансам
+
+### AC-2, AC-3: Grafana dashboards — PASS
+- go-service-requests: 2 панели (RPS, p95 Latency)
+- go-service-analytics: 1 панель (Anomalies per Minute)
+- Все PromQL-запросы корректны
+
+### AC-4: Alertmanager HighAnomalyRate — FAIL
+- Аномалии обнаружены: 3 (pod1) + 8 (pod2) = 11 total
+- Алерт НЕ сработал
+- Причина: scrape_interval=1m в Prometheus
+  - increase(...[1m]) требует >=2 точек за 1 минуту
+  - При scrape раз в минуту — одной точки недостаточно
+- Также после серии RPS=9999 окно сглаживания заполнилось,
+  и новые запросы больше не детектировались как аномалии
+- Рекомендация: scrape_interval=10-15s для надёжной работы правила
+
+### AC-5: HPA конфигурация — PASS
+- averageUtilization: 70% ✓
+- minReplicas: 2 ✓
+- maxReplicas: 5 ✓
+- Current CPU: 2% (не <unknown>) ✓
+
+### AC-6: HPA рост до ≥4 реплик — PASS
+- Базовое состояние: 2 реплики, CPU 2%
+- Под нагрузкой: CPU 15% → 192%
+- HPA сработал: 2 → 4 → 5 реплик
+- События: SuccessfulRescale до 4 и до 5 реплик
+- Финальное состояние: 5 desired/5 ready
+
+### AC-7: Результаты сохранены — PASS
+- 12+ файлов артефактов в loadtest/
+
+### AC-8: Скриншоты — NOT_RUN
+- Не выполнены автоматически (требуют ручного UI)
+- JSON-дампы API вместо скриншотов
+
+## Нагрузочный прогон (3 минуты, 800 пользователей)
+- POST /metrics: 82,809 запросов, 0 ошибок (100%)
+- GET /analyze: 27,397 запросов, 0 ошибок (100%)
+- Итого: 110,206 запросов
+- POST req/s: ~460-485 (среднее)
+- p95 POST: 6ms, p95 GET: 6ms
+- HPA вырос до 5 реплик

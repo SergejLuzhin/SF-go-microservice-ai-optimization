@@ -1,0 +1,15 @@
+File: server
+Type: cpu
+Time: 2026-12-03 21:55:18 MSK
+Duration: 10.05s, Total samples = 10ms (  0.1%)
+Showing nodes accounting for 10ms, 100% of 10ms total
+      flat  flat%   sum%        cum   cum%
+      10ms   100%   100%       10ms   100%  runtime.pthread_cond_signal
+         0     0%   100%       10ms   100%  runtime.mcall
+         0     0%   100%       10ms   100%  runtime.notewakeup
+         0     0%   100%       10ms   100%  runtime.park_m
+         0     0%   100%       10ms   100%  runtime.resetspinning
+         0     0%   100%       10ms   100%  runtime.schedule
+         0     0%   100%       10ms   100%  runtime.semawakeup
+         0     0%   100%       10ms   100%  runtime.startm
+         0     0%   100%       10ms   100%  runtime.wakep

@@ -1,0 +1,7 @@
+=== Этап 23 preflight ===
+Timestamp: 2026-12-04T17:27:28Z
+-- routes via Ingress --
+GET /healthz: 200
+POST /metrics: 200
+GET /analyze: 200
+GET /metrics: 200

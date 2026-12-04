@@ -1,0 +1,37 @@
+server:
+  global:
+    scrape_interval: 15s
+    evaluation_interval: 15s
+  persistentVolume:
+    enabled: false
+
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      - name: go-service-anomalies
+        rules:
+          - alert: HighAnomalyRate
+            expr: sum(increase(go_service_anomalies_total[1m])) > 5
+            labels:
+              severity: warning
+            annotations:
+              summary: "Высокая частота аномалий"
+              description: "Обнаружено более 5 аномалий за последние 1 минуту. Текущее значение: {{ $value }}"
+
+extraScrapeConfigs: |
+  - job_name: go-service
+    kubernetes_sd_configs:
+      - role: pod
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_namespace]
+        action: keep
+        regex: go-service
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: go-service
+      - source_labels: [__meta_kubernetes_pod_container_port_number]
+        action: keep
+        regex: "8080"
+
+alertmanager:
+  enabled: true

@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: go-service-config
+  namespace: go-service
+data:
+  REDIS_ADDR: "redis-master.go-service.svc.cluster.local:6379"
+  PORT: "8080"
+  CACHE_ENABLED: "true"

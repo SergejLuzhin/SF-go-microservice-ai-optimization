@@ -1,0 +1,2 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,/metrics,HTTPError('502 Server Error: Bad Gateway for url: /metrics'),88,2026-12-04T17:40:58Z,2026-12-04T17:40:59Z

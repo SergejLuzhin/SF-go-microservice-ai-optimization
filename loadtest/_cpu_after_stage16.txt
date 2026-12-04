@@ -1,0 +1,5 @@
+go-service-bc8cc7d6-7vkx9   1m     53Mi    
+go-service-bc8cc7d6-khmhh   1m     53Mi    
+go-service-bc8cc7d6-wh4hc   1m     52Mi    
+go-service-bc8cc7d6-ww64b   295m   131Mi   
+go-service-bc8cc7d6-wx5hc   1m     50Mi    

@@ -1,0 +1,18 @@
+=== Этап 23 Run A baseline ===
+Timestamp: 2026-12-04T17:28:36Z
+NAME         READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES             SELECTOR
+go-service   2/2     2            2           26h   go-service   go-service:local   app=go-service
+go-service-bc8cc7d6-7vkx9   1/1   Running   0            9h
+go-service-bc8cc7d6-khmhh   1/1   Running   3 (9h ago)   26h
+go-service-bc8cc7d6-7vkx9   1m    66Mi   
+go-service-bc8cc7d6-khmhh   1m    62Mi   
+NAME             REFERENCE               TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2         5         2          26h
+BASELINE_ACCEPTED_A=29754
+POST_AFTER_A=78111
+
+=== Пояснение по контрольным счётчикам Prometheus (добавлено после прогона) ===
+BASELINE_ACCEPTED_A/POST_AFTER_A выше — значения одного ряда (result[0]), по шаблону плана; для контроля использовались sum-значения:
+- query_range sum(go_service_metrics_accepted_total): сэмпл 17:27:39Z = 59201 (до smoke/preflight), сэмпл 17:35:39Z = 243372 (после Run A, стабилен до 17:36:09Z);
+- 243372 зафиксирован как SUM_BEFORE_B в stage23_baseline_runB.txt;
+- расчёт контроля Run A — в stage23_runA_report.txt (дельта 184171 против ожидаемых 184167).

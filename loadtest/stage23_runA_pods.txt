@@ -1,0 +1,11 @@
+NAME                        READY   STATUS    RESTARTS     AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+go-service-bc8cc7d6-7vkx9   1/1     Running   0            9h      10.244.0.18   minikube   <none>           <none>
+go-service-bc8cc7d6-khmhh   1/1     Running   3 (9h ago)   26h     10.244.0.4    minikube   <none>           <none>
+go-service-bc8cc7d6-s5gt9   1/1     Running   0            4m39s   10.244.0.24   minikube   <none>           <none>
+go-service-bc8cc7d6-w8tmr   1/1     Running   0            4m24s   10.244.0.26   minikube   <none>           <none>
+go-service-bc8cc7d6-xmcls   1/1     Running   0            4m39s   10.244.0.25   minikube   <none>           <none>
+go-service-bc8cc7d6-7vkx9   42m   72Mi   
+go-service-bc8cc7d6-khmhh   41m   67Mi   
+go-service-bc8cc7d6-s5gt9   43m   59Mi   
+go-service-bc8cc7d6-w8tmr   45m   52Mi   
+go-service-bc8cc7d6-xmcls   42m   58Mi   

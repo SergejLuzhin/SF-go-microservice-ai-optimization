@@ -1,0 +1,4 @@
+Название: Analytics
+Количество панелей: 1
+  Панель: Anomalies per Minute
+    Query: sum(rate(go_service_anomalies_total[1m])) * 60

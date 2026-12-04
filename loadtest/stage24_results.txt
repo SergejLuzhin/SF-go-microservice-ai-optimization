@@ -1,0 +1,114 @@
+=== Этап 24: сравнение кэша и профилирование ===
+Дата: 2026-12-04 18:20–18:35 UTC
+Контекст kubectl: minikube (namespace go-service)
+go version go1.27.4 darwin/arm64; locust 2.48.0 (Python 3.15.2)
+
+--- Redis (на момент измерений) ---
+Факт до настройки: maxmemory=0, maxmemory-policy=noeviction
+Применялось ли CONFIG SET на этом этапе: ДА
+  CONFIG SET maxmemory 64mb            -> OK
+  CONFIG SET maxmemory-policy volatile-lru -> OK
+Подтверждение CONFIG GET: maxmemory=67108864, maxmemory-policy=volatile-lru
+Ограничение: настройка применена runtime-командой и может сброситься при рестарте
+pod'а bitnami-чарта (известное ограничение, зафиксировано в stages/stage-15.md).
+Замечание: пароль в README.md (helm install auth.password) НЕ совпадает с фактическим
+паролем в секрете k8s secret `redis` namespace go-service; при проверках использовался
+фактический пароль из секрета (значение намеренно не сохраняется в артефактах).
+Файл: stage24_redis_config.txt
+
+--- Условия сравнения ---
+Окно: window:metrics (Redis стенда), LLEN=51 до и после обоих прогонов;
+окно имеет предельную ёмкость 51 значение (лимит сервиса) и было повторно
+заполнено 51 POST /metrics с фиксированным телом
+{"timestamp":"2026-01-15T10:30:00Z","cpu":50,"rps":100}; POST-трафик во время
+измерительных прогонов отсутствовал (поды приложения в покое, CPU ~1m каждая).
+Инстансы (локально, один и тот же бинарник, один и тот же Redis стенда):
+  :8082 CACHE_ENABLED=true   (с кэшем)
+  :8083 CACHE_ENABLED=false  (без кэша)
+Redis стенда доступен локально через kubectl port-forward pod/redis-master-0 16379:6379.
+Нагрузка (оба прогона идентична): locust -f locustfile_analyze_get.py --headless
+  -u 100 -r 100 -t 120s; единственная задача — GET /analyze
+  (wait_time between(0.0, 0.1) с).
+Режим без кэша не замедлялся искусственно: отличие прогонов — только env CACHE_ENABLED.
+
+--- Результаты ---
+С кэшем (прогон A, :8082):
+  запросов 225151, ошибки 0 (0.00%), RPS 1879.79
+  p50=2 мс, p95=6 мс, p99=38 мс, avg=2.998 мс, min=0.77 мс, max=152.90 мс
+Без кэша (прогон Б, :8083):
+  запросов 224101, ошибки 0 (0.00%), RPS 1870.79
+  p50=2 мс, p95=7 мс, p99=39 мс, avg=3.166 мс, min=0.81 мс, max=183.48 мс
+Файлы: stage24_run_cached_stats.csv, stage24_run_nocache_stats.csv
+
+Изменение p95 = (p95_cached - p95_nocache) / p95_nocache × 100%
+               = (6 - 7) / 7 × 100% = -14.29%
+Для справки (средняя задержка): (2.998 - 3.166) / 3.166 × 100% = -5.29%
+Для справки (p99): (38 - 39) / 39 × 100% = -2.56%
+
+Проверка ключа analyze:result (stage24_cache_key_check.txt):
+  режим с кэшем: EXISTS=1, TTL=0..1 в 11 из 12 замеров (первый замер до старта нагрузки)
+  режим без кэша: EXISTS=0, TTL=-2 во всех 12 замерах прогона; ключ не создавался
+  LLEN window:metrics = 51 на всех замерах обоих прогонов; замеры сделаны каждые ~10 с
+  в течение всего времени прогонов (последний замер — за ~6 с до окончания прогона Б)
+
+--- Цель: снижение p95 >=20% ---
+Статус: FAIL — цель не достигнута. Фактическое снижение p95 = 14.29% (< 20%).
+Средняя задержка снизилась лишь на 5.29%. Результат сопоставим с этапом 15
+(-15.83%) и подтверждает вывод: при столь низкой базовой задержке (<1 мс на Redis-операцию
+и ~3 мс на весь запрос) экономия одного Redis round-trip не даёт 20% снижения;
+латентность доминируется сетью/клиентской стороны Locust и port-forward.
+Факты не подменены целевыми значениями.
+
+--- CPU-профиль (30s под нагрузкой POST) ---
+Условия: :8082 CACHE_ENABLED=true; нагрузка locustfile_post_only.py -u 200 -r 50 -t 90s.
+Фактическая нагрузка: 14054 POST за 90 с ≈ 156 RPS (>= 100 RPS) — критерий выполнен.
+Профиль: 30.12 s, Total samples = 3.23 s (10.72% CPU); при интервале выборок 10 мс
+это ≈ 323 сэмпла (>= 100) — критерий достаточности выполнен.
+Топ (flat): syscall.rawsyscalln 62.23%, runtime.pthread_cond_signal 17.03%,
+runtime.kevent 8.36%, runtime.pthread_cond_wait 4.95%.
+Кумулятивно заметны: go-redis TxPipeline/Exec ~20%, bufio Flush ~30%.
+Вывод: доминируют системные вызовы ввода-вывода (Redis через port-forward) и переключения
+rttime; «очевидной проблемы» в прикладном Go-коде нет (аналогично этапу 15).
+Go-код на этапе не изменялся; при отсутствии очевидной проблемы изменений нет
+(правило docs/plan.md, этап 17).
+Файлы: stage24_pprof_cpu.pprof, stage24_pprof_top.txt, stage24_pprof_load.log
+
+--- Воспроизведение ---
+1. Параметры Redis:
+   kubectl exec -n go-service redis-master-0 -- redis-cli -a "$REDIS_PASSWORD" CONFIG GET maxmemory
+   kubectl exec -n go-service redis-master-0 -- redis-cli -a "$REDIS_PASSWORD" CONFIG GET maxmemory-policy
+   (если не заданы: CONFIG SET maxmemory 64mb; CONFIG SET maxmemory-policy volatile-lru)
+2. Проброс Redis:
+   kubectl port-forward -n go-service pod/redis-master-0 16379:6379 &
+3. Сборка и запуск двух инстансов:
+   go build -o /tmp/stage24_server ./cmd/server
+   REDIS_ADDR=localhost:16379 REDIS_PASSWORD="$REDIS_PASSWORD" PORT=8082 CACHE_ENABLED=true  /tmp/stage24_server &
+   REDIS_ADDR=localhost:16379 REDIS_PASSWORD="$REDIS_PASSWORD" PORT=8083 CACHE_ENABLED=false /tmp/stage24_server &
+   (ожидание /healthz на обоих портах)
+4. Заполнение окна (51 POST на :8082, тело фиксировано) + LLEN window:metrics == 51
+5. Прогон A: cd loadtest && locust -f locustfile_analyze_get.py --headless -u 100 -r 100 -t 120s \
+     --host http://localhost:8082 --csv stage24_run_cached --html stage24_run_cached.html
+   (параллельно: 12 замеров EXISTS/TTL analyze:result и LLEN window:metrics каждые 10 с)
+6. Прогон Б: locust -f locustfile_analyze_get.py --headless -u 100 -r 100 -t 120s \
+     --host http://localhost:8083 --csv stage24_run_nocache --html stage24_run_nocache.html
+   (параллельно: те же замеры; TTL до прогона = -2)
+7. CPU-профиль: locust -f locustfile_post_only.py --headless -u 200 -r 50 -t 90s \
+     --host http://localhost:8082 &  (через ~25 с)
+   curl -s "http://localhost:8082/debug/pprof/profile?seconds=30" -o stage24_pprof_cpu.pprof
+   go tool pprof -top -nodecount=30 stage24_pprof_cpu.pprof > stage24_pprof_top.txt
+8. Остановка всех процессов (сервисы, Locust, port-forward).
+
+--- Ограничения ---
+- p95 Locust округляется до целых миллисекунд; при p95 ~6–7 мс квантование даёт
+  погрешность до ~1 мс (±14–17 п.п. на процент изменения). Средняя задержка и большая
+  выборка (225k+ запросов) снижают влияние шума, но направление (эффект << 20%)
+  согласуется у всех трёх метрик и с результатом этапа 15.
+- Redis стенда доступен локальным процессам через kubectl port-forward: добавляет
+  сетевую задержку к каждой Redis-операции, что уменьшает измеримый вклад кэша
+  (условие одинаково для обоих прогонов).
+- maxmemory/volatile-lru применены runtime-командой; при рестарте pod'а Redis
+  настройка сбросится (зафиксировано до и после).
+- Измерения на одной машине с кластером (minikube): фоновая нагрузка монитора
+  (~5–8m CPU на поды) присутствует, но одинакова для обоих прогонов.
+- Пароль Redis в README.md неактуален (расхождение с секретом) — исправление README
+  отнесено к этапу 25.

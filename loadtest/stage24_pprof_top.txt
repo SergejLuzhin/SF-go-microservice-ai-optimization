@@ -1,0 +1,38 @@
+File: stage24_server
+Type: cpu
+Time: 2026-12-04 21:25:38 MSK
+Duration: 30.12s, Total samples = 3.23s (10.72%)
+Showing nodes accounting for 3.08s, 95.36% of 3.23s total
+Dropped 94 nodes (cum <= 0.02s)
+Showing top 30 nodes out of 127
+      flat  flat%   sum%        cum   cum%
+     2.01s 62.23% 62.23%      2.01s 62.23%  syscall.rawsyscalln
+     0.55s 17.03% 79.26%      0.55s 17.03%  runtime.pthread_cond_signal
+     0.27s  8.36% 87.62%      0.27s  8.36%  runtime.kevent
+     0.16s  4.95% 92.57%      0.16s  4.95%  runtime.pthread_cond_wait
+     0.02s  0.62% 93.19%      0.02s  0.62%  runtime.lock2
+     0.02s  0.62% 93.81%      0.02s  0.62%  runtime.memclrNoHeapPointers
+     0.02s  0.62% 94.43%      0.03s  0.93%  runtime.sweepone
+     0.02s  0.62% 95.05%      0.02s  0.62%  runtime.usleep
+     0.01s  0.31% 95.36%      0.56s 17.34%  runtime.semawakeup
+         0     0% 95.36%      0.25s  7.74%  _.goready.func1
+         0     0% 95.36%      0.52s 16.10%  bufio.(*Reader).Peek
+         0     0% 95.36%      0.14s  4.33%  bufio.(*Reader).Read
+         0     0% 95.36%      0.52s 16.10%  bufio.(*Reader).fill
+         0     0% 95.36%      0.96s 29.72%  bufio.(*Writer).Flush
+         0     0% 95.36%      0.64s 19.81%  github.com/redis/go-redis/v9.(*Client).Process
+         0     0% 95.36%      0.65s 20.12%  github.com/redis/go-redis/v9.(*Client).TxPipeline.func1
+         0     0% 95.36%      0.65s 20.12%  github.com/redis/go-redis/v9.(*Pipeline).Exec
+         0     0% 95.36%      0.25s  7.74%  github.com/redis/go-redis/v9.(*baseClient)._getConn
+         0     0% 95.36%      0.64s 19.81%  github.com/redis/go-redis/v9.(*baseClient)._process
+         0     0% 95.36%      0.38s 11.76%  github.com/redis/go-redis/v9.(*baseClient)._process.func1
+         0     0% 95.36%      0.09s  2.79%  github.com/redis/go-redis/v9.(*baseClient)._process.func1.3
+         0     0% 95.36%      0.65s 20.12%  github.com/redis/go-redis/v9.(*baseClient).generalProcessPipeline (inline)
+         0     0% 95.36%      0.65s 20.12%  github.com/redis/go-redis/v9.(*baseClient).generalProcessPipelineFrom
+         0     0% 95.36%      0.51s 15.79%  github.com/redis/go-redis/v9.(*baseClient).generalProcessPipelineFrom.func1
+         0     0% 95.36%      0.25s  7.74%  github.com/redis/go-redis/v9.(*baseClient).getConn (inline)
+         0     0% 95.36%      0.25s  7.74%  github.com/redis/go-redis/v9.(*baseClient).getConnLimited
+         0     0% 95.36%      0.64s 19.81%  github.com/redis/go-redis/v9.(*baseClient).process
+         0     0% 95.36%      0.64s 19.81%  github.com/redis/go-redis/v9.(*baseClient).processCommand
+         0     0% 95.36%      0.27s  8.36%  github.com/redis/go-redis/v9.(*baseClient).processPendingPushNotificationWithReader
+         0     0% 95.36%      0.64s 19.81%  github.com/redis/go-redis/v9.(*baseClient).processStartingAt
