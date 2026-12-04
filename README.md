@@ -112,17 +112,33 @@ kubectl apply -f k8s/namespace.yaml
 helm repo add bitnami https://charts.bitnami.com/bitnami
 helm repo update
 
+# Задать пароль Redis (сгенерировать новый или взять существующий — см. примечание ниже)
+REDIS_PASSWORD=$(openssl rand -base64 18)
+
 # Установить Redis в standalone-режиме
 helm install redis bitnami/redis \
-  --set auth.password=Rck806dYj1/eRThnoo6OXugZunNQVE1 \
+  --set auth.password="$REDIS_PASSWORD" \
   -n go-service --create-namespace
 
 # Проверить готовность
 kubectl get pods -n go-service -l app.kubernetes.io/component=master
-./k8s/check-redis.sh Rck806dYj1/eRThnoo6OXugZunNQVE1 go-service
+./k8s/check-redis.sh "$REDIS_PASSWORD" go-service
 ```
 
-> Примечание: пароль в `k8s/redis-secret.yaml` — заглушка для учебного проекта. В продакшене используйте секретный менеджер.
+> Примечание: пароль не фиксируется в документации. Фактический пароль текущего стенда можно получить из секрета Helm-релиза:
+>
+> ```bash
+> kubectl get secret redis -n go-service -o jsonpath='{.data.redis-password}' | base64 -d
+> ```
+>
+> В `k8s/redis-secret.yaml` должен быть записан тот же пароль в base64 (ключ `redis-password`): приложение берёт его через `secretKeyRef`. При генерации нового пароля обновите значение в `k8s/redis-secret.yaml` перед применением манифестов. Для учебного проекта допустим и коммитимый пароль; в продакшене используйте секретный менеджер.
+>
+> Настройки вытеснения Redis (`maxmemory`, `volatile-lru`) применяются runtime-командой и сбрасываются при рестарте pod'а:
+>
+> ```bash
+> kubectl exec -n go-service redis-master-0 -- redis-cli -a "$REDIS_PASSWORD" CONFIG SET maxmemory 64mb
+> kubectl exec -n go-service redis-master-0 -- redis-cli -a "$REDIS_PASSWORD" CONFIG SET maxmemory-policy volatile-lru
+> ```
 
 ### 4. Сборка и загрузка Docker-образа
 
@@ -238,7 +254,7 @@ locust -f locustfile.py \
 
 Пароль Grafana: `admin/admin` (указан в `k8s/grafana-values.yaml`).
 
-Алерт Alertmanager: `HighAnomalyRate` — более 5 аномалий за минуту.
+Алерт Alertmanager: `HighAnomalyRate` — более 5 аномалий за минуту. Правило установлено, но на этапе 22 не сработало из-за `scrape_interval=1m` в Prometheus (см. раздел «Ограничения»).
 
 Дашборды Grafana:
 
@@ -293,21 +309,41 @@ locust -f locustfile.py --host http://localhost:8080 --users 1700 --spawn-rate 1
 
 Адрес `http://localhost:8080` — это Ingress через port-forward (см. этап развёртывания п. 9).
 
-## Фактические результаты (этап 16)
+## Фактические результаты
 
-> Ниже указаны фактические цифры прогона >= 1 000 RPS, а не целевые показатели.
+Итоговые и подтверждённые измерения — этапы 22–24 плана доработки (`refactor-plan.md`); артефакты в `loadtest/stage22_*`, `loadtest/stage23_*`, `loadtest/stage24_*`. Сводка: `docs/final-report.md`.
 
-- **RPS (POST /metrics):** avg 1 010, peak 1 030 (цель >= 1 000 — выполнена)
-- **p95 задержка POST:** 20 мс
-- **p99 задержка POST:** 64 мс
-- **p95 задержка GET /analyze:** 16 мс
-- **p99 задержка GET /analyze:** 46 мс
-- **Доля успешных POST:** 100% (236 495 POST, 0 ошибок)
-- **Всего запросов:** 315 105 (236 495 POST + 78 610 GET)
-- **Реплики HPA:** 2 -> 5
-- **Счётчик аномалий Prometheus:** 10
-- **CPU HPA (после прогона):** 119% / 70% (max replicas reached)
-- **Длительность прогона:** 4 минуты (разгон ~17 сек + 3 мин устойчивого)
+### Цели нагрузочного тестирования (этап 23, трафик только через Ingress)
+
+| Цель | Результат | Статус |
+|---|---|---|
+| ~500 успешных POST/с в течение 5 минут | Run A: 518.96 успешных POST/с за 299 с (650 users, 6 мин) | PASS |
+| p95 < 50 мс под нагрузкой | Run A: p95 = 6 мс | PASS |
+| ≥99% успешных запросов | Run A: 100.00%; Run B: 99.96% (вне устойчивого интервала) | PASS |
+| Рост HPA минимум до 4 готовых реплик | HPA 2 → 4 → 5 реплик (этапы 22, 23) | PASS |
+| ≥1 000 успешных POST/с за устойчивый интервал | Run B: 1116.00 успешных POST/с за интервал 145 с (`stage23_runB_stable_window.csv`) | PASS |
+| Снижение p95 чтения ≥20% с кэшем | −14.29% (этап 24; этап 15 — −15.83%) | **FAIL — цель не достигнута** |
+
+### Мониторинг и масштабирование (этап 22)
+
+| Проверка | Результат | Статус |
+|---|---|---|
+| Prometheus собирает метрики каждой реплики, обе цели `up=1` | 2 реплики, оба `health=up` | PASS |
+| Дашборды Grafana: RPS, p95, аномалии | `go-service-requests` (2 панели), `go-service-analytics` (1 панель), корректные PromQL | PASS |
+| Алерт `HighAnomalyRate` (>5 аномалий за минуту) | Аномалии обнаружены (11), но алерт **не сработал**: `scrape_interval=1m` требует ≥2 точек за минуту для `increase(...[1m])`. Рекомендация: `scrape_interval=10–15s` | **FAIL** |
+| HPA: цель CPU 70%, min 2, max 5, метрика доступна | Подтверждено, `averageUtilization=70` | PASS |
+| Автоматический рост реплик под нагрузкой | 2 → 5 реплик (800 users, ~480 POST/с, события `SuccessfulRescale`) | PASS |
+
+### Сравнение кэша и профилирование (этап 24)
+
+- Одно заполненное окно `window:metrics`, два локальных инстанса (:8082 кэш / :8083 без кэша), идентичная нагрузка 100 users × 120 с, только `GET /analyze`.
+- Выборки 225 151 / 224 101 запросов, 0 ошибок; p95 = 6 мс (кэш) vs 7 мс (без кэша): **изменение p95 = −14.29%** (avg −5.29%, p99 −2.56%). Цель «≥20%» — не достигнута (см. таблицу выше).
+- Redis: `maxmemory=64mb` / `volatile-lru` применены runtime-командой `CONFIG SET` (сбрасываются при рестарте pod'а).
+- Новый CPU-профиль: 30 с под нагрузкой 156 RPS, 323 сэмпла; доминируют syscall I/O и планировщик, «очевидной проблемы» в Go-коде нет.
+
+### Исторические цифры (этап 16, до исправления маршрутизации Ingress)
+
+Прогон снят до исправления обработки ошибок Redis (этап 18) и маршрутизации Ingress (этап 19); как подтверждённый результат после доработок не используется. Хранится для истории: avg 1 010 POST/с (peak 1 030) за устойчивый интервал, p95 POST 20 мс, 236 495 POST с 0 ошибок, HPA 2 → 5 реплик. Артефакты: `loadtest/locust_stage16.log`, `loadtest/result_stats_16.csv`, `loadtest/_report_stage16.txt`.
 
 ## Структура кода
 
@@ -326,18 +362,31 @@ loadtest/                     -- сценарий Locust и артефакты �
 
 ## Ограничения
 
+- **Цель «снижение p95 ≥20% с кэшем» не достигнута** (−14.29%, этап 24): при базовой задержке ~3 мс экономия одного Redis round-trip невелика; p95 квантуется в целые миллисекунды, доступ до стенда Redis — через port-forward.
+- **Алерт `HighAnomalyRate` не срабатывает** (этап 22): причина — `scrape_interval=1m` в Prometheus (правило `increase(...[1m])` требует ≥2 точек за минуту). Рекомендация — уменьшить `scrape_interval` до 10–15 с; не применялась.
+- Настройки Redis `maxmemory=64mb` / `volatile-lru` применены runtime-командой `CONFIG SET` и сбрасываются при рестарте pod'а (см. раздел развёртывания, п. 3).
+- В Run B этапа 23 зафиксированы 88×HTTP 502 при кратковременном scale-down HPA — до начала устойчивого интервала, на результат интервала не влияют.
+- Контроль скорости через `sum()`-счётчики Prometheus непригоден для Run B (замена pod'ов + `scrape_interval=1m`); контроль — по секундным данным Locust и счётчику за устойчивый интервал.
+- CPU-профиль этапа 15 признан непригодным и переснят в этапе 24.
 - Ingress не маршрутизирует `/debug/pprof` — доступен только через прямой port-forward на Pod.
 - Redis в Helm-чарт bitnami использует StatefulSet, а не Deployment — это корректно, но если нужен именно Deployment, требуется кастомный манифест.
-- Пароль Redis в `redis-secret.yaml` — заглушка; в продакшене использовать Kubernetes Secrets или external secret manager.
+- Пароль Redis в `k8s/redis-secret.yaml` — учебный; в продакшене использовать Kubernetes Secrets или external secret manager.
 - Дашборды импортируются вручную через Grafana API — автоматизация через sidecar dashboards отключена в `grafana-values.yaml`.
 - Port-forward на ingress-nginx-controller на macOS с драйвером `docker` может быть нестабильным при высокой нагрузке.
 
 ## Ссылки на артефакты
 
-- Лог нагрузочного теста: `loadtest/locust_stage16.log`
-- Итоговая статистика: `loadtest/result_stats_16.csv`
-- Таймлайн RPS: `loadtest/stats_history_16.csv`
-- HPA events: `loadtest/hpa_describe_stage16.txt`
-- Состояние Pod'ов: `loadtest/pods_stage16.txt`
-- CPU после прогона: `loadtest/_cpu_after_stage16.txt`
-- Агрегированный отчёт: `loadtest/_report_stage16.txt`
+Итоговый отчёт: [`docs/final-report.md`](docs/final-report.md).
+
+Этапы 22–24 (подтверждённые результаты):
+
+- Итоги этапов: `loadtest/stage22_results.txt`, `loadtest/stage23_results.txt`, `loadtest/stage24_results.txt`
+- Run A (~500 POST/с): `loadtest/stage23_runA_report.txt`, `loadtest/stage23_runA_locust.log`, `loadtest/stage23_runA_hpa_timeline.txt`
+- Run B (≥1 000 POST/с): `loadtest/stage23_runB_report.txt`, `loadtest/stage23_runB_stable_window.csv`
+- Проверка алерта: `loadtest/stage22_alert_test.txt`
+- Сравнение кэша: `loadtest/stage24_results.txt`, `loadtest/stage24_cache_key_check.txt`
+
+Этапы 14/16 (исторические, до исправления Ingress):
+
+- `loadtest/locust_stage14_v3.log`, `loadtest/hpa_describe_stage14.txt`, `loadtest/deployment_stage14.txt`
+- `loadtest/locust_stage16.log`, `loadtest/result_stats_16.csv`, `loadtest/_report_stage16.txt`
