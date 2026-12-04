@@ -3,15 +3,27 @@ kind: Ingress
 metadata:
   name: go-service-ingress
   namespace: go-service
-  annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /
 spec:
   ingressClassName: nginx
   rules:
     - http:
         paths:
-          - path: /
+          - path: /metrics
             pathType: Prefix
+            backend:
+              service:
+                name: go-service
+                port:
+                  number: 80
+          - path: /analyze
+            pathType: Prefix
+            backend:
+              service:
+                name: go-service
+                port:
+                  number: 80
+          - path: /healthz
+            pathType: Exact
             backend:
               service:
                 name: go-service
