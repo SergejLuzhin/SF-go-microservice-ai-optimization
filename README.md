@@ -116,6 +116,28 @@ gofmt -l .
 go build ./...
 ```
 
+Интеграционные тесты Redis:
+
+```bash
+# 1. Запустить Redis в Docker
+docker run --rm -d --name redis-test -p 6379:6379 redis:7-alpine
+
+# 2. Запустить интеграционные тесты (требуют флага -tags redis)
+go test -tags redis ./internal/redisclient/...
+
+# 3. Опционально — указать адрес
+REDIS_ADDR=localhost:6379 go test -tags redis ./internal/redisclient/...
+
+# 4. С race-детектором
+go test -tags redis -race ./internal/redisclient/...
+
+# 5. Остановка Redis
+docker stop redis-test
+```
+
+Требования: Redis доступен на localhost:6379 (без пароля), Go 1.27+, Docker.
+Тесты помечены build-тегом `redis` и не влияют на обычный `go test ./...`.
+
 Нагрузочное тестирование (Locust):
 
 ```bash
