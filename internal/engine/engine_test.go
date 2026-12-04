@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"math"
 	"sync"
 	"testing"
@@ -214,6 +215,32 @@ func TestEngine_ParallelRequests(t *testing.T) {
 	}
 	if result.WindowSize < 20 {
 		t.Fatalf("expected WindowSize >= 20, got %d", result.WindowSize)
+	}
+}
+
+func TestEngine_ErrorPropagation(t *testing.T) {
+	mws := &testWindowStore{
+		returnErr: errors.New("redis fail"),
+	}
+	e := NewEngine(mws)
+	e.Run()
+	defer e.Shutdown()
+
+	resp := make(chan Result, 1)
+	e.ProcessEvent(100.0, resp)
+	result := <-resp
+
+	if result.Err == nil {
+		t.Fatal("expected Err to be set on error result")
+	}
+	if result.Prediction != 0 {
+		t.Fatalf("expected Prediction=0, got %f", result.Prediction)
+	}
+	if result.IsAnomaly {
+		t.Fatal("expected IsAnomaly=false on error")
+	}
+	if !result.IsWarmup {
+		t.Fatal("expected IsWarmup=true on error")
 	}
 }
 

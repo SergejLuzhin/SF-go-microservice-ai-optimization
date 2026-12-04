@@ -78,6 +78,13 @@ func (s *Server) HandlePostMetrics(w http.ResponseWriter, r *http.Request) {
 	s.engine.ProcessEvent(req.RPS, resp)
 	result := <-resp
 
+	if result.Err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"error":"Redis unavailable"}`))
+		return
+	}
+
 	s.collector.IncAccepted()
 	if result.IsAnomaly {
 		s.collector.IncAnomaly()

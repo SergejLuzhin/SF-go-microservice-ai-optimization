@@ -1,43 +1,41 @@
 # State Checkpoint
 
-**Текущий этап:** 17 — README и проверка воспроизводимости — `completed`
-**Следующий этап:** все 17 этапов завершены.
+**Текущий этап:** 18 — Исправить обработку ошибок Redis — `completed`
+**Следующий этап:** 19 — Исправить маршрутизацию Ingress — `pending`
 
 ## Готовое
-- Этапы 01–16: все completed.
-- **Этап 16 completed:** итоговый прогон ≥ 1 000 RPS через port-forward на `svc/go-service`.
-  - **Фактический RPS:** avg 1 010 POST/с, peak 1 030 (цель ≥ 1 000 — выполнена)
-  - **p95 задержки POST:** 20 мс (цель < 500 мс — выполнена)
-  - **Доля успешных:** 100% (236 495 POST, 0 ошибок, цель ≥ 99%)
-  - **Реплики HPA:** 2 → 5
-  - **Счётчик аномалий Prometheus:** 10
-- **Этап 17 completed:** написан `README.md` с 11 секциями, все проверки пройдены.
-  - **Объём Go-кода:** 630 строк (без тестов, без `//`-комментариев); ориентир задания 200–300 строк, фактический объём превышает ориентир, так как включает весь сервисный код.
-  - **Секций README:** 11 (≥ 10 — требование выполнено).
-  - **Секретов в README:** нет (проверка grep по base64-значению пароля Redis).
-  - **Ссылки на файлы:** все 24 указанных файла существуют на диске.
-  - **bash -n на командах из README:** проходит.
+- Этапы 01–17 задачи: все completed.
+- **Этап 18 completed:** исправлена обработка ошибок Redis в `HandlePostMetrics`.
+  - Добавлено поле `Err error` в `engine.Result`.
+  - `engine.Run()` заполняет `Err` при ошибке `UpdateAndRead`.
+  - `HandlePostMetrics` проверяет `result.Err != nil` → отвечает `503`, не инкрементирует счётчики.
+  - Добавлен `TestEngine_ErrorPropagation` и `TestHandlePostMetrics_RedisWriteError`.
+  - Все существующие тесты прошли без изменений.
 
 ## Затронутые файлы
 | Файл | Статус |
 |---|---|
-| `README.md` | **Заменён** — полное содержимое: описание, стек, API, локальный запуск, развёртывание, мониторинг, тесты, фактические результаты, структура кода, примечания, ссылки на артефакты |
-| `docs/plan.md` | **Изменён** — статус этапа 17 → `completed` |
-| `docs/state.md` | **Изменён** — checkpoint |
+| `internal/engine/engine.go` | **Изменён** — поле `Err error` в `Result`; `Err: err` при ошибке |
+| `internal/http/server.go` | **Изменён** — проверка `result.Err != nil` → 503, без инкремента |
+| `internal/engine/engine_test.go` | **Изменён** — import `"errors"`, тест `TestEngine_ErrorPropagation` |
+| `internal/http/server_test.go` | **Изменён** — `testWindowStoreWriteErr`, `newTestServerWithWriteErr`, `TestHandlePostMetrics_RedisWriteError` |
+| `refactor-plan.md` | **Изменён** — этап 18 → `completed` |
+| `stages/stage-18.md` | **Изменён** — статус → `completed` |
 
-## Результаты проверок (этап 17)
+## Результаты проверок (этап 18)
 | Проверка | Статус |
 |---|---|
-| `README.md` существует и содержит ≥ 10 секций | PASS (11 секций) |
-| Секция «Фактические результаты» — цифры из `docs/state.md` | PASS |
-| В README нет секретов (паролей, токенов, base64) | PASS |
-| Объём Go-кода указан фактический (200–300 ориентир) | PASS (630 строк) |
+| `gofmt -l` — без изменений | PASS |
 | `go build ./...` без ошибок | PASS |
-| `gofmt -l .` — без изменений | PASS |
 | `go test ./...` без ошибок | PASS (5 пакетов) |
 | `go test -race ./...` без race | PASS |
-| Все относительные пути к файлам существуют | PASS (24 из 24) |
-| `bash -n` на командах shell в README | PASS |
+| `TestEngine_ErrorPropagation` | PASS |
+| `TestHandlePostMetrics_RedisWriteError` | PASS |
+| `TestHandlePostMetrics_RedisUnavailable` (регрессия) | PASS |
+| `TestHandlePostMetrics_Valid` (регрессия) | PASS |
+| `TestMetricsAcceptedCounter` (регрессия) | PASS |
+| `TestMetricsAnomalyCounter` (регрессия) | PASS |
+| `git diff --check` — без проблем | PASS |
 
 ## Следующий шаг
-Все 17 этапов задачи завершены. Задача выполнена.
+Этап 19 — Исправить маршрутизацию Ingress: проверить, как текущий NGINX Ingress обрабатывает пути `/metrics` и `/analyze`; изменить `k8s/ingress.yaml` для корректной маршрутизации.

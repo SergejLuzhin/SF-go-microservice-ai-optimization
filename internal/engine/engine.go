@@ -11,6 +11,7 @@ type Result struct {
 	IsAnomaly  bool
 	WindowSize int
 	IsWarmup   bool
+	Err        error
 }
 
 type Engine struct {
@@ -48,6 +49,7 @@ func (e *Engine) Run() {
 					IsAnomaly:  false,
 					WindowSize: 0,
 					IsWarmup:   true,
+					Err:        err,
 				}
 				e.mu.Lock()
 				e.currentResult = result

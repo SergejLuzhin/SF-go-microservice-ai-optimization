@@ -71,6 +71,18 @@ func (tws *testWindowStore) SetCache(key, value string, ttl time.Duration) error
 	return nil
 }
 
+type testWindowStoreWriteErr struct {
+	testWindowStore
+}
+
+func (tws *testWindowStoreWriteErr) Ping() error {
+	return nil
+}
+
+func (tws *testWindowStoreWriteErr) UpdateAndRead(rps float64) (float64, []float64, error) {
+	return 0, nil, errors.New("redis write error")
+}
+
 type testMetricsCollector struct {
 	accepted int
 	anomaly  int
@@ -144,6 +156,20 @@ func newTestServerCacheDisabled(t *testing.T) *Server {
 	srv := NewServer(":8080", eng, tws, false, &testMetricsCollector{})
 	srv.SetupRoutes()
 	return srv
+}
+
+func newTestServerWithWriteErr(t *testing.T) (*Server, *testMetricsCollector) {
+	t.Helper()
+	tws := &testWindowStoreWriteErr{
+		testWindowStore: testWindowStore{readData: nil},
+	}
+	eng := engine.NewEngine(tws)
+	eng.Run()
+	t.Cleanup(func() { eng.Shutdown() })
+	collector := &testMetricsCollector{}
+	srv := NewServer(":8080", eng, tws, true, collector)
+	srv.SetupRoutes()
+	return srv, collector
 }
 
 func TestHandlePostMetrics_Valid(t *testing.T) {
@@ -439,6 +465,30 @@ func TestHandlePostMetrics_RedisUnavailable(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), `"error"`) {
 		t.Fatalf("unexpected body: %s", w.Body.String())
+	}
+}
+
+func TestHandlePostMetrics_RedisWriteError(t *testing.T) {
+	srv, collector := newTestServerWithWriteErr(t)
+
+	body := `{"timestamp":"2026-01-15T10:30:00Z","cpu":50,"rps":100}`
+	req := httptest.NewRequest(http.MethodPost, "/metrics", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+
+	srv.ServeHTTP(w, req)
+
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), `"error"`) {
+		t.Fatalf("unexpected body: %s", w.Body.String())
+	}
+	if collector.accepted != 0 {
+		t.Fatalf("expected accepted=0, got %d", collector.accepted)
+	}
+	if collector.anomaly != 0 {
+		t.Fatalf("expected anomaly=0, got %d", collector.anomaly)
 	}
 }
 
