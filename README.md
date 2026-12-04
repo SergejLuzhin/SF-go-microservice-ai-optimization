@@ -118,11 +118,23 @@ REDIS_PASSWORD=$(openssl rand -base64 18)
 # Установить Redis в standalone-режиме
 helm install redis bitnami/redis \
   --set auth.password="$REDIS_PASSWORD" \
+  --set architecture=standalone \
+  --set master.persistence.enabled=false \
+  --set-string 'master.extraFlags[0]=--maxmemory' \
+  --set-string 'master.extraFlags[1]=64mb' \
+  --set-string 'master.extraFlags[2]=--maxmemory-policy' \
+  --set-string 'master.extraFlags[3]=volatile-lru' \
   -n go-service --create-namespace
 
 # Проверить готовность
+kubectl rollout status statefulset/redis-master -n go-service --timeout=300s
 kubectl get pods -n go-service -l app.kubernetes.io/component=master
 ./k8s/check-redis.sh "$REDIS_PASSWORD" go-service
+
+# Создать Secret приложения с тем же паролем
+kubectl create secret generic redis-secret -n go-service \
+  --from-literal=redis-password="$REDIS_PASSWORD" \
+  --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 > Примечание: пароль не фиксируется в документации. Фактический пароль текущего стенда можно получить из секрета Helm-релиза:
@@ -131,13 +143,13 @@ kubectl get pods -n go-service -l app.kubernetes.io/component=master
 > kubectl get secret redis -n go-service -o jsonpath='{.data.redis-password}' | base64 -d
 > ```
 >
-> В `k8s/redis-secret.yaml` должен быть записан тот же пароль в base64 (ключ `redis-password`): приложение берёт его через `secretKeyRef`. При генерации нового пароля обновите значение в `k8s/redis-secret.yaml` перед применением манифестов. Для учебного проекта допустим и коммитимый пароль; в продакшене используйте секретный менеджер.
+> Приложение получает пароль через созданный выше Secret `redis-secret`. Локальный файл `k8s/redis-secret.yaml` для развёртывания не требуется.
 >
-> Настройки вытеснения Redis (`maxmemory`, `volatile-lru`) применяются runtime-командой и сбрасываются при рестарте pod'а:
+> Настройки вытеснения передаются в Helm и сохраняются при перезапуске pod'а. Проверка:
 >
 > ```bash
-> kubectl exec -n go-service redis-master-0 -- redis-cli -a "$REDIS_PASSWORD" CONFIG SET maxmemory 64mb
-> kubectl exec -n go-service redis-master-0 -- redis-cli -a "$REDIS_PASSWORD" CONFIG SET maxmemory-policy volatile-lru
+> kubectl exec -n go-service redis-master-0 -- redis-cli -a "$REDIS_PASSWORD" CONFIG GET maxmemory
+> kubectl exec -n go-service redis-master-0 -- redis-cli -a "$REDIS_PASSWORD" CONFIG GET maxmemory-policy
 > ```
 
 ### 4. Сборка и загрузка Docker-образа
@@ -152,7 +164,6 @@ minikube image load go-service:local
 
 ```bash
 kubectl apply -f k8s/configmap.yaml
-kubectl apply -f k8s/redis-secret.yaml
 kubectl apply -f k8s/deployment.yaml
 kubectl apply -f k8s/service.yaml
 kubectl apply -f k8s/hpa.yaml
@@ -172,12 +183,15 @@ kubectl wait --for=condition=ready pod -l app=go-service -n go-service --timeout
 
 ```bash
 # Prometheus
-helm install prometheus bitnami/prometheus \
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo add grafana https://grafana.github.io/helm-charts
+helm repo update
+helm install prometheus prometheus-community/prometheus --version 31.0.2 \
   --values k8s/prometheus-values.yaml \
   -n go-service
 
 # Grafana
-helm install grafana bitnami/grafana \
+helm install grafana grafana/grafana --version 10.5.15 \
   --values k8s/grafana-values.yaml \
   -n go-service
 ```
@@ -192,14 +206,14 @@ kubectl port-forward svc/grafana -n go-service 3000:80 &
 kubectl wait --for=condition=ready pod -l app.kubernetes.io/name=grafana -n go-service --timeout=120s
 
 # Импорт дашборда RPS и задержки
-curl -X POST http://admin:admin@localhost:3000/api/dashboards/import \
+python3 -c 'import json; d=json.load(open("k8s/grafana-dashboard-requests.json")); d["id"]=None; print(json.dumps({"dashboard":d,"overwrite":True}))' | curl -f -X POST http://admin:admin@localhost:3000/api/dashboards/db \
   -H "Content-Type: application/json" \
-  -d @k8s/grafana-dashboard-requests.json
+  -d @-
 
 # Импорт дашборда аномалий
-curl -X POST http://admin:admin@localhost:3000/api/dashboards/import \
+python3 -c 'import json; d=json.load(open("k8s/grafana-dashboard-analytics.json")); d["id"]=None; print(json.dumps({"dashboard":d,"overwrite":True}))' | curl -f -X POST http://admin:admin@localhost:3000/api/dashboards/db \
   -H "Content-Type: application/json" \
-  -d @k8s/grafana-dashboard-analytics.json
+  -d @-
 ```
 
 ### 9. Доступ через Ingress
@@ -234,12 +248,12 @@ curl -s http://localhost:8080/metrics
 ```bash
 cd loadtest
 pip install -r requirements.txt
-locust -f locustfile.py \
+locust -f locustfile_post_only.py --headless \
   --host http://localhost:8080 \
-  --users 1700 --spawn-rate 100 --run-time 4m
+  --users 650 --spawn-rate 50 --run-time 6m --csv stage23_repeat
 ```
 
-Результаты сохраняются в CSV в каталоге `loadtest/`.
+Результаты сохраняются в CSV в каталоге `loadtest/`. Исходные данные контрольного пятиминутного интервала Run A: строки с `Timestamp` 1796405336 и 1796405636 в `stage23_runA__stats_history.csv`; разница счётчиков `(159619 - 3945) / 300 = 518.91` успешных POST/с, число ошибок на обеих границах равно нулю.
 
 ## Мониторинг
 
@@ -254,7 +268,7 @@ locust -f locustfile.py \
 
 Пароль Grafana: `admin/admin` (указан в `k8s/grafana-values.yaml`).
 
-Алерт Alertmanager: `HighAnomalyRate` — более 5 аномалий за минуту. Правило установлено, но на этапе 22 не сработало из-за `scrape_interval=1m` в Prometheus (см. раздел «Ограничения»).
+Алерт Alertmanager: `HighAnomalyRate` — более 5 аномалий за минуту. На этапе 22 алерт не сработал из-за `scrape_interval=1m`; настройки Helm исправлены, но повторная проверка на стенде ещё не выполнена.
 
 Дашборды Grafana:
 
@@ -284,13 +298,13 @@ go build ./...
 docker run --rm -d --name redis-test -p 6379:6379 redis:7-alpine
 
 # 2. Запустить интеграционные тесты (требуют флага -tags redis)
-go test -tags redis ./internal/redisclient/...
+go test -count=1 -tags redis ./internal/redisclient/... ./internal/http/...
 
 # 3. Опционально — указать адрес
-REDIS_ADDR=localhost:6379 go test -tags redis ./internal/redisclient/...
+REDIS_ADDR=localhost:6379 go test -count=1 -tags redis ./internal/redisclient/... ./internal/http/...
 
 # 4. С race-детектором
-go test -tags redis -race ./internal/redisclient/...
+go test -count=1 -tags redis -race ./internal/redisclient/... ./internal/http/...
 
 # 5. Остановка Redis
 docker stop redis-test
@@ -304,7 +318,7 @@ docker stop redis-test
 ```bash
 cd loadtest
 pip install -r requirements.txt
-locust -f locustfile.py --host http://localhost:8080 --users 1700 --spawn-rate 100 --run-time 4m
+locust -f locustfile_post_only.py --headless --host http://localhost:8080 --users 650 --spawn-rate 50 --run-time 6m --csv stage23_repeat
 ```
 
 Адрес `http://localhost:8080` — это Ingress через port-forward (см. этап развёртывания п. 9).
@@ -317,7 +331,7 @@ locust -f locustfile.py --host http://localhost:8080 --users 1700 --spawn-rate 1
 
 | Цель | Результат | Статус |
 |---|---|---|
-| ~500 успешных POST/с в течение 5 минут | Run A: 518.96 успешных POST/с за 299 с (650 users, 6 мин) | PASS |
+| ~500 успешных POST/с в течение 5 минут | Run A: 518.91 успешных POST/с за 300 с; пересчёт по `stage23_runA__stats_history.csv` | PASS |
 | p95 < 50 мс под нагрузкой | Run A: p95 = 6 мс | PASS |
 | ≥99% успешных запросов | Run A: 100.00%; Run B: 99.96% (вне устойчивого интервала) | PASS |
 | Рост HPA минимум до 4 готовых реплик | HPA 2 → 4 → 5 реплик (этапы 22, 23) | PASS |
@@ -330,7 +344,7 @@ locust -f locustfile.py --host http://localhost:8080 --users 1700 --spawn-rate 1
 |---|---|---|
 | Prometheus собирает метрики каждой реплики, обе цели `up=1` | 2 реплики, оба `health=up` | PASS |
 | Дашборды Grafana: RPS, p95, аномалии | `go-service-requests` (2 панели), `go-service-analytics` (1 панель), корректные PromQL | PASS |
-| Алерт `HighAnomalyRate` (>5 аномалий за минуту) | Аномалии обнаружены (11), но алерт **не сработал**: `scrape_interval=1m` требует ≥2 точек за минуту для `increase(...[1m])`. Рекомендация: `scrape_interval=10–15s` | **FAIL** |
+| Алерт `HighAnomalyRate` (>5 аномалий за минуту) | Историческая проверка: алерт не сработал. Исправленная конфигурация ещё не проверена на стенде | **NOT_RUN после исправления** |
 | HPA: цель CPU 70%, min 2, max 5, метрика доступна | Подтверждено, `averageUtilization=70` | PASS |
 | Автоматический рост реплик под нагрузкой | 2 → 5 реплик (800 users, ~480 POST/с, события `SuccessfulRescale`) | PASS |
 
@@ -363,8 +377,8 @@ loadtest/                     -- сценарий Locust и артефакты �
 ## Ограничения
 
 - **Цель «снижение p95 ≥20% с кэшем» не достигнута** (−14.29%, этап 24): при базовой задержке ~3 мс экономия одного Redis round-trip невелика; p95 квантуется в целые миллисекунды, доступ до стенда Redis — через port-forward.
-- **Алерт `HighAnomalyRate` не срабатывает** (этап 22): причина — `scrape_interval=1m` в Prometheus (правило `increase(...[1m])` требует ≥2 точек за минуту). Рекомендация — уменьшить `scrape_interval` до 10–15 с; не применялась.
-- Настройки Redis `maxmemory=64mb` / `volatile-lru` применены runtime-командой `CONFIG SET` и сбрасываются при рестарте pod'а (см. раздел развёртывания, п. 3).
+- **Алерт `HighAnomalyRate`:** Helm-конфигурация исправлена, но её применение и повторная проверка на работающем стенде не выполнены.
+- На существующем стенде настройки Redis ранее применялись через `CONFIG SET` и могут сброситься; новая инструкция установки передаёт их через Helm.
 - В Run B этапа 23 зафиксированы 88×HTTP 502 при кратковременном scale-down HPA — до начала устойчивого интервала, на результат интервала не влияют.
 - Контроль скорости через `sum()`-счётчики Prometheus непригоден для Run B (замена pod'ов + `scrape_interval=1m`); контроль — по секундным данным Locust и счётчику за устойчивый интервал.
 - CPU-профиль этапа 15 признан непригодным и переснят в этапе 24.

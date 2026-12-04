@@ -28,7 +28,7 @@ func getTestRedisClient(t *testing.T, testName string) (*RedisClient, func()) {
 
 	rc, err := NewRedisClient(addr, "", prefix+"window")
 	if err != nil {
-		t.Skipf("Redis unavailable at %s: %v", addr, err)
+		t.Fatalf("Redis unavailable at %s: %v", addr, err)
 	}
 
 	return rc, func() {
@@ -116,22 +116,39 @@ func TestIntegration_WindowMultiClient(t *testing.T) {
 	rc, cleanup := getTestRedisClient(t, "windowmulticlient")
 	defer cleanup()
 
+	other, err := NewRedisClient(rc.client.Options().Addr, "", rc.key[len("window:"):])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
 	var wg sync.WaitGroup
 	numGoroutines := 10
 	iterations := 6
+	errs := make(chan error, numGoroutines*iterations)
 
 	for g := 0; g < numGoroutines; g++ {
 		wg.Add(1)
 		go func(gID int) {
 			defer wg.Done()
 			base := float64(gID * 100)
+			client := rc
+			if gID%2 != 0 {
+				client = other
+			}
 			for i := 0; i < iterations; i++ {
-				rc.UpdateAndRead(base + float64(gID)*10 + float64(i))
+				_, _, err := client.UpdateAndRead(base + float64(gID)*10 + float64(i) + 1)
+				if err != nil {
+					errs <- err
+				}
 			}
 		}(g)
 	}
 
 	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Errorf("concurrent update failed: %v", err)
+	}
 
 	window, err := rc.ReadWindow()
 	if err != nil {
@@ -148,9 +165,15 @@ func TestIntegration_WindowMultiClient(t *testing.T) {
 }
 
 func TestIntegration_WriteError(t *testing.T) {
-	_, err := NewRedisClient("localhost:19999", "", "error_test")
+	rc, cleanup := getTestRedisClient(t, "writeerror")
+	defer cleanup()
+	ctx := context.Background()
+	if err := rc.client.Set(ctx, rc.key, "not a list", time.Minute).Err(); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := rc.UpdateAndRead(100)
 	if err == nil {
-		t.Fatal("expected error connecting to unavailable Redis, got nil")
+		t.Fatal("expected error writing to a non-list Redis key")
 	}
 }
 

@@ -24,7 +24,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "PBFA97CFB590B2093"
+        "uid": "go-service-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -81,7 +81,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "PBFA97CFB590B2093"
+            "uid": "go-service-prometheus"
           },
           "editorMode": "code",
           "expr": "sum(rate(go_service_metrics_accepted_total[1m]))",
@@ -96,7 +96,7 @@
     {
       "datasource": {
         "type": "prometheus",
-        "uid": "PBFA97CFB590B2093"
+        "uid": "go-service-prometheus"
       },
       "fieldConfig": {
         "defaults": {
@@ -153,7 +153,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "PBFA97CFB590B2093"
+            "uid": "go-service-prometheus"
           },
           "editorMode": "code",
           "expr": "histogram_quantile(0.95, sum(rate(go_service_post_duration_seconds_bucket[5m])) by (le))",

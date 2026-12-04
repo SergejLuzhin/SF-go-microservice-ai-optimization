@@ -9,4 +9,5 @@ k8s/.redis-password
 *.tmp
 *.temp
 
-/loadtest
+/loadtest/__pycache__/
+/loadtest/*.html

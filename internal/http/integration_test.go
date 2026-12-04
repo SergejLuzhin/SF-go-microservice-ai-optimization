@@ -33,7 +33,7 @@ func newTestHTTPServerWithRedis(t *testing.T, windowPrefix string, cacheEnabled 
 
 	rc, err := redisclient.NewRedisClient(addr, "", windowPrefix)
 	if err != nil {
-		t.Skipf("Redis unavailable at %s: %v", addr, err)
+		t.Fatalf("Redis unavailable at %s: %v", addr, err)
 	}
 
 	eng := engine.NewEngine(rc)
@@ -73,7 +73,10 @@ func TestIntegration_HTTP_AnalyzeWithCache(t *testing.T) {
 		}
 	}
 
-	checkAnalyze := func(label string) {
+	if err := rc.SetCache("analyze:result", "", time.Second); err != nil {
+		t.Fatal(err)
+	}
+	checkAnalyze := func(label string, size, prediction float64) {
 		resp, err := http.Get(ts.URL + "/analyze")
 		if err != nil {
 			t.Fatalf("%s GET /analyze failed: %v", label, err)
@@ -86,16 +89,19 @@ func TestIntegration_HTTP_AnalyzeWithCache(t *testing.T) {
 		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 			t.Fatalf("%s decode failed: %v", label, err)
 		}
-		t.Logf("%s: windowSize=%v, prediction=%v", label, body["windowSize"], body["prediction"])
+		if body["windowSize"] != size || body["prediction"] != prediction {
+			t.Fatalf("%s: unexpected response: %v", label, body)
+		}
 	}
 
-	checkAnalyze("first")
-	checkAnalyze("second (cached)")
-
-	rc.UpdateAndRead(999.0)
+	checkAnalyze("first", 4, 101.5)
+	if _, _, err := rc.UpdateAndRead(999.0); err != nil {
+		t.Fatal(err)
+	}
+	checkAnalyze("second (cached)", 4, 101.5)
 	time.Sleep(1200 * time.Millisecond)
 
-	checkAnalyze("third (stale cache expired)")
+	checkAnalyze("third (stale cache expired)", 5, 102)
 }
 
 func TestIntegration_HTTP_AnalyzeCacheDisabled(t *testing.T) {
@@ -115,7 +121,7 @@ func TestIntegration_HTTP_AnalyzeCacheDisabled(t *testing.T) {
 		}
 	}
 
-	checkAnalyze := func(label string) {
+	checkAnalyze := func(label string, size, prediction float64) {
 		resp, err := http.Get(ts.URL + "/analyze")
 		if err != nil {
 			t.Fatalf("%s GET /analyze failed: %v", label, err)
@@ -128,13 +134,16 @@ func TestIntegration_HTTP_AnalyzeCacheDisabled(t *testing.T) {
 		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 			t.Fatalf("%s decode failed: %v", label, err)
 		}
-		t.Logf("%s: windowSize=%v, prediction=%v", label, body["windowSize"], body["prediction"])
+		if body["windowSize"] != size || body["prediction"] != prediction {
+			t.Fatalf("%s: unexpected response: %v", label, body)
+		}
 	}
 
-	checkAnalyze("first")
-	checkAnalyze("second (no cache)")
+	checkAnalyze("first", 4, 201.5)
 
-	rc.UpdateAndRead(888.0)
+	if _, _, err := rc.UpdateAndRead(888.0); err != nil {
+		t.Fatal(err)
+	}
 
-	checkAnalyze("third (fresh, no cache)")
+	checkAnalyze("second (fresh, no cache)", 5, 202)
 }

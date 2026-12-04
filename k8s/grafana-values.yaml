@@ -1,6 +1,5 @@
-admin:
-  user: admin
-  password: admin
+adminUser: admin
+adminPassword: admin
 
 datasources:
   datasources.yaml:
@@ -9,7 +8,8 @@ datasources:
       - name: Prometheus
         type: prometheus
         access: proxy
-        url: http://prometheus-server.go-service.svc.cluster.local:9090
+        uid: go-service-prometheus
+        url: http://prometheus-server.go-service.svc.cluster.local:80
         isDefault: true
         editable: false
 

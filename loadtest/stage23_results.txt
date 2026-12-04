@@ -1,0 +1,88 @@
+=== Этап 23: Повторить нагрузочные измерения — итоговые результаты ===
+
+Дата: 2026-12-04. План этапа: stages/stage-23.md. Источник целей: docs/plan.md (раздел «Цели тестов»).
+
+Условия стенда:
+- Minikube (driver: docker), namespace go-service; NGINX Ingress Controller; Redis (bitnami, standalone);
+  Prometheus (scrape_interval=1m), Grafana, Alertmanager; HPA go-service-hpa: CPU 70%, min 2, max 5.
+- Deployment go-service: image go-service:local, requests.cpu 50m, readiness /healthz.
+- На старте этапа: 2 готовые реплики, CPU 2%/70%.
+- Трафик — только через Ingress: kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80.
+  Прямой port-forward на svc/go-service не использовался.
+
+Сценарий:
+- Новый файл loadtest/locustfile_post_only.py: единственная операция — POST /metrics с валидным телом
+  (timestamp RFC 3339, cpu=50.0, rps=50.0), wait_time between(0.5, 2.0). GET-задач нет.
+- Locust 2.48.0, Python 3.15.2. Smoke-прогон 20 users × 30 s: 476 POST, 0 ошибок, ~0.8 POST/с на пользователя.
+- Определение нагрузки: фактические успешные POST/с (дельта Total Request Count по секундам stats_history),
+  не поле rps из JSON, не пиковая секунда, не POST+GET.
+- Примечание: в stats_history Locust 2.48 пишутся только строки Aggregated; сценарий POST-only,
+  поэтому Aggregated тождественны POST /metrics (в stats.csv единственная строка endpoint — POST /metrics).
+
+Команды запуска (дословно):
+- Run A: locust -f locustfile_post_only.py --headless -u 650 -r 50 -H http://127.0.0.1:8080 --run-time 6m --csv=stage23_runA_ --print-stats
+- Run B: locust -f locustfile_post_only.py --headless -u 1400 -r 100 -H http://127.0.0.1:8080 --run-time 3m30s --csv=stage23_runB_ --print-stats
+- Port-forward'ы: kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80;
+  kubectl port-forward pod/prometheus-server-55f5d97c7b-q9j4j -n go-service 9090:9090
+  (svc/prometheus-server не подошёл: у pod-порта нет имени, у svc нет порта 9090).
+
+Прогоны:
+| Прогон | Пользователи | Длительность | Запросов | Ошибок | Доля успехов | p95 | Скорость замера |
+|---|---|---|---|---|---|---|---|
+| Run A | 650 | 6 мин (замер 299 с) | 183690 | 0 | 100.00% | 6 мс | 518.96 POST/с (5-мин интервал) |
+| Run B | 1400 | 3.5 мин (замер 145 с) | 223630 | 88 (0.04%, 502 при замене подов) | 99.96% | 30 мс | 1116.00 POST/с (устойчивый интервал) |
+
+Таблица целей (статусы по фактическим измерениям):
+| # | Цель (docs/plan.md) | Метрика | Статус | Число | Артефакты |
+|---|---|---|---|---|---|
+| 1 | ~500 успешных POST/с в течение 5 минут | среднее успешных POST/с за 5-мин интервал Run A | PASS | 518.96 POST/с за 299 с (155168 запросов) | stage23_runA__stats_history.csv, stage23_runA_report.txt |
+| 2 | p95 < 50 мс | итоговый p95 POST (Run A основной, Run B отдельно) | PASS | Run A: 6 мс; Run B: 30 мс | stage23_runA__stats.csv, stage23_runB__stats.csv |
+| 3 | >=99% успешных запросов под нагрузкой | 1 - fails/requests | PASS | Run A: 100.00%; Run B: 99.96% | stage23_runA__stats.csv, stage23_runB__stats.csv, stage23_runB__failures.csv |
+| 4 | рост до 4+ готовых реплик через HPA | max readyReplicas под нагрузкой текущего прогона | PASS | 5 готовых (Run A: 2->4->5; Run B: max 5; формально также этапы 14/22) | stage23_runA/B_hpa_timeline.txt, stage23_runA/B_hpa_describe.txt |
+| 5 | >=1 000 успешных POST/с, устойчивый интервал >=60 с | среднее успешных POST/с за выбранный заранее интервал Run B | PASS | 1116.00 POST/с за 145 с, 0 ошибок в интервале | stage23_runB_stable_window.csv, stage23_runB_report.txt |
+
+Раздельные блоки (без смешивания):
+- Среднее за весь прогон (с разгоном, справочно): Run A 511.06 POST/с (дельта Total Request Count за 359 интервалов);
+  Run B 1066.40 POST/с (222878/209 с, включает 88 упавших запросов; только успешные ≈ 222790/209 = 1065.98).
+- Среднее за весь прогон после разгона: Run A 518.86 POST/с (346 с); Run B 1096.78 POST/с (196 с).
+- Устойчивые интервалы (основные для целей): Run A 518.96 POST/с (299 с); Run B 1116.00 POST/с (145 с).
+- Пиковые значения (справочно, целям не соответствуют): Run A 526.7 req/s (макс за секунду),
+  построчный p95 до 66 мс; Run B 1125.3 req/s, построчный p95 до 51 мс в интервале.
+
+Контроль по Prometheus (счётчик go_service_metrics_accepted_total, sum по репликам):
+- Run A: сэмпл 17:27:39Z = 59201, после прогона 17:35:39Z = 243372, дельта 184171;
+  ожидаемо 184167 (Run A 183690 + smoke 476 + preflight 1); расхождение 4 (0.002%) — PASS контроля.
+- Run B: дельта неполная (116301 из 223542) — во время прогона HPA заменила 3 пода (счётчики обнулились,
+  серии stopped-подов ушли в stale), плюс пропуски скрейпов при scrape_interval=1m (сумма уменьшалась
+  между соседними сэмплами). Контроль по sum() для Run B непригоден; основной расчёт — Locust.
+  Подробности: stage23_runB_report.txt.
+
+Известные ограничения и наблюдения:
+- 88 ошибок 502 в Run B: единственный всплеск в 17:40:58-59Z, вызван остановкой 3 подов при
+  кратковременном scale-down HPA 5->2 (решение по CPU-образцам до набора нагрузки Run B);
+  HPA восстановила 3 и 5 реплик за ~75 с; на скорости плато это не сказалось (мин 1090 POST/с).
+- scrape_interval=1m (известная проблема этапа 22) снижает точность контрольных расчётов; не исправлялся
+  в рамках этапа 23.
+- Port-forward на ingress-nginx-controller стабилен в обоих прогонах; разрывов и connection refused нет.
+- Изменений Go-кода, k8s-манифестов не потребовалось; узких мест в коде не обнаружено.
+
+Проверки этапа (команды из stages/stage-23.md, раздел 7):
+- grep -c "client.get" loadtest/locustfile_post_only.py -> 0 (POST-only)
+- python3 -m py_compile loadtest/locustfile_post_only.py -> OK
+- gofmt / go build / go test / go test -race -> NOT_RUN (не применимо: Go-код не изменялся)
+- stage22_* файлы не изменялись (git status: изменён только пользовательский loadtest/stage22_hpa_timeline.txt до начала этапа)
+- Число секунд устойчивого интервала Run B: 146 строк (>= 60) — stage23_runB_stable_window.csv
+
+Артефакты (loadtest/):
+- locustfile_post_only.py — сценарий
+- stage23_prelights.txt, stage23_metric_names.txt — preflight и имена метрик
+- stage23_smoke.log, stage23_smoke_*.csv — smoke-прогон
+- stage23_baseline_runA.txt, stage23_baseline_runB.txt — baseline'ы, включая счётчики Prometheus
+- stage23_runA_locust.log, stage23_runA__{stats,stats_history,failures,exceptions}.csv,
+  stage23_runA_hpa_timeline.txt, stage23_runA_hpa_describe.txt, stage23_runA_pods.txt,
+  stage23_runA_report.txt — Run A
+- stage23_runB_locust.log, stage23_runB__{stats,stats_history,failures,exceptions}.csv,
+  stage23_runB_hpa_timeline.txt, stage23_runB_hpa_describe.txt, stage23_runB_pods.txt,
+  stage23_runB_stable_window.csv, stage23_runB_report.txt — Run B
+
+Уборка: port-forward'ы остановлены после завершения прогонов (зафиксировано в момент выполнения).

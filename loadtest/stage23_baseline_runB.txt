@@ -1,0 +1,18 @@
+=== Этап 23 Run B baseline ===
+Timestamp: 2026-12-04T17:40:00Z
+NAME         READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES             SELECTOR
+go-service   5/5     5            5           27h   go-service   go-service:local   app=go-service
+go-service-bc8cc7d6-7vkx9   1/1   Running   0            9h
+go-service-bc8cc7d6-khmhh   1/1   Running   3 (9h ago)   27h
+go-service-bc8cc7d6-s5gt9   1/1   Running   0            9m47s
+go-service-bc8cc7d6-w8tmr   1/1   Running   0            9m32s
+go-service-bc8cc7d6-xmcls   1/1   Running   0            9m47s
+go-service-bc8cc7d6-7vkx9   1m    73Mi   
+go-service-bc8cc7d6-khmhh   1m    68Mi   
+go-service-bc8cc7d6-s5gt9   1m    60Mi   
+go-service-bc8cc7d6-w8tmr   1m    53Mi   
+go-service-bc8cc7d6-xmcls   1m    59Mi   
+NAME             REFERENCE               TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+go-service-hpa   Deployment/go-service   cpu: 2%/70%   2         5         5          26h
+SUM_BEFORE_B=243372
+SUM_AFTER_B=359673
